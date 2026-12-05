@@ -1,7 +1,17 @@
 # Classroom laptops (NixOS)
 
-One NixOS configuration for 20 HP EliteBook 840 G1 laptops (`lab-01` … `lab-20`),
-built to match the working Lubuntu reference laptop:
+One NixOS configuration for the classroom laptops, built to match the working
+Lubuntu reference laptop:
+
+| Model | Hostnames | Hardware file |
+|---|---|---|
+| HP EliteBook 840 G1 | `cdj-zele-01` … `cdj-zele-05` | `hardware/hp-elitebook-840-g1.nix` |
+| Dell Latitude 5480 | `cdj-zele-06` … `cdj-zele-11` | `hardware/dell-latitude-5480.nix` |
+
+Which number is which model is set in `laptops` in `flake.nix`.
+
+All laptops boot with **UEFI**. (The 5 HP ProBook 650 G5 laptops stay on Windows 11 for now.)
+
 
 | What | How |
 |---|---|
@@ -11,14 +21,16 @@ built to match the working Lubuntu reference laptop:
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
-| Bluetooth | BlueZ + blueman, Broadcom BCM20702 firmware (ASUS BT400 dongle), Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
+| Bluetooth | BlueZ + blueman; Dell: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
 | Updates | every laptop pulls `github:cdjzele/nix` daily, activates on next boot |
 
 ## Layout
 
 ```
-flake.nix                      hosts lab-01..lab-20
-hardware/elitebook-840-g1.nix  shared hardware config (disk by label, BIOS boot)
+flake.nix                       laptops: number -> model (cdj-zele-xx)
+hardware/hp-elitebook-840-g1.nix
+hardware/dell-latitude-5480.nix per-model kernel modules
+modules/boot.nix                UEFI boot (systemd-boot), disks by label
 modules/base.nix               locale, network, nix, auto-upgrade, ssh
 modules/users.nix              admin + ninja (pupil)
 modules/desktop.nix            XFCE, LightDM auto-login, flatpak/TurboWarp
@@ -47,23 +59,32 @@ install.sh                     wipe + install one laptop from the live USB
 > Install **one** laptop first and test everything before doing the rest.
 
 1. Plug in a network cable if possible (easier than Wi-Fi).
-2. Insert the USB stick, switch the laptop on and press **F9** for the boot menu
-   (EliteBook; **F10** opens the BIOS setup). Choose the USB stick.
+2. Insert the USB stick, switch the laptop on and open the boot menu:
+   - HP EliteBook: **F9** (BIOS setup: F10)
+   - Dell Latitude: **F12** (BIOS setup: F2)
+
+   Choose the **UEFI** entry for the USB stick. (On the EliteBook, set
+   *Boot Mode* to *UEFI Native* or *UEFI Hybrid* in the BIOS; Secure Boot off.
+   On the Dell, Secure Boot off.) The install script refuses to run when the
+   stick was started in legacy mode.
 3. NixOS starts on a text console. **Wi-Fi only:** `sudo nmtui` →
    *Activate a connection* → pick the network.
 4. Download the install script:
    ```
    curl -LO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh
    ```
-5. Run it with this laptop's name (`lab-01` … `lab-20`, each one different):
+5. Run it with this laptop's name (`cdj-zele-01` … `cdj-zele-11`, each one
+   different, matching the model in the table above):
    ```
-   sudo bash install.sh lab-07
+   sudo bash install.sh cdj-zele-08
    ```
+   It finds the internal disk (SATA or NVMe) itself; with more than one disk,
+   add it: `sudo bash install.sh cdj-zele-08 /dev/nvme0n1`.
 6. It shows the disk and asks for confirmation: type **YES** (capitals).
    **This erases the whole laptop.**
 7. Wait for the download and install (roughly 10–30 minutes).
 8. When it prints *Done*, run `reboot` and remove the USB stick.
-9. Put a sticker with the name (`lab-07`) on the laptop.
+9. Put a sticker with the name (`cdj-zele-08`) on the laptop.
 
 ## Checking a freshly installed laptop
 
@@ -72,9 +93,9 @@ install.sh                     wipe + install one laptop from the live USB
    TurboWarp appears after the first login (Flathub download in the background).
 3. LEGO hub over USB: connect in the SPIKE app (let a firmware update finish if asked).
 4. micro:bit over USB: *Connect device* in MakeCode, then *Download*.
-5. Bluetooth: plug in the ASUS dongle, then connect the SPIKE hub
+5. Bluetooth (HP: plug in the ASUS dongle first): connect the SPIKE hub
    (press its Bluetooth button) via *Connect → Bluetooth* in the SPIKE app.
-6. Admin tasks: log out and log in as `admin`, or `ssh admin@lab-07`.
+6. Admin tasks: log out and log in as `admin`, or `ssh admin@cdj-zele-08.local`.
 
 ## Maintaining
 
@@ -88,3 +109,4 @@ install.sh                     wipe + install one laptop from the live USB
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
 - TurboWarp's desktop icon is copied on login; XFCE may ask once to trust the launcher.
+- New laptop: add a line to `laptops` in `flake.nix`. New model: also add a file in `hardware/`.

@@ -10,13 +10,30 @@
     let
       lib = nixpkgs.lib;
 
-      # lab-01 .. lab-20. Change the count here when the fleet grows.
-      hostNames = map (n: "lab-${lib.fixedWidthNumber 2 n}") (lib.range 1 20);
+      hp   = ./hardware/hp-elitebook-840-g1.nix;
+      dell = ./hardware/dell-latitude-5480.nix;
 
-      mkHost = name: lib.nixosSystem {
+      # Laptop number -> model. Hostnames become cdj-zele-01, cdj-zele-02, ...
+      # Add a laptop by adding a line.
+      laptops = {
+        "01" = hp;
+        "02" = hp;
+        "03" = hp;
+        "04" = hp;
+        "05" = hp;
+        "06" = dell;
+        "07" = dell;
+        "08" = dell;
+        "09" = dell;
+        "10" = dell;
+        "11" = dell;
+      };
+
+      mkHost = hardware: name: lib.nixosSystem {
         modules = [
           nix-flatpak.nixosModules.nix-flatpak
-          ./hardware/elitebook-840-g1.nix
+          hardware
+          ./modules/boot.nix
           ./modules/base.nix
           ./modules/users.nix
           ./modules/desktop.nix
@@ -25,8 +42,11 @@
           { networking.hostName = name; }
         ];
       };
+
     in
     {
-      nixosConfigurations = lib.genAttrs hostNames mkHost;
+      nixosConfigurations = lib.mapAttrs'
+        (nr: hardware: lib.nameValuePair "cdj-zele-${nr}" (mkHost hardware "cdj-zele-${nr}"))
+        laptops;
     };
 }

@@ -13,6 +13,17 @@
 
   services.printing.enable = true;
 
+  # Announce the hostname on the local network, so laptops can be reached
+  # as cdj-zele-08.local (e.g. ssh admin@cdj-zele-08.local) without DNS setup.
+  services.avahi = {
+    enable = true;
+    nssmdns4 = true;
+    publish = {
+      enable = true;
+      addresses = true;
+    };
+  };
+
   # Google Chrome and the Broadcom Bluetooth firmware are unfree.
   nixpkgs.config.allowUnfree = true;
 
