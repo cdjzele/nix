@@ -1,0 +1,59 @@
+# Google Chrome (not Chromium) with the classroom web apps force-installed.
+{ pkgs, ... }:
+let
+  # USB ids (decimal, as Chrome policies expect).
+  lego = 1684;      # 0x0694
+  microbit = 3368;  # 0x0d28
+
+  webApp = url: {
+    inherit url;
+    default_launch_container = "window";
+    create_desktop_shortcut = true;
+  };
+in
+{
+  environment.systemPackages = [
+    (pkgs.google-chrome.override {
+      # Web Bluetooth is only enabled on Linux with this flag
+      # (chrome://flags/#enable-experimental-web-platform-features).
+      # Shortcuts created by Chrome also launch through this wrapper.
+      commandLineArgs = "--enable-experimental-web-platform-features --no-default-browser-check";
+    })
+  ];
+
+  # Google Chrome reads managed policies from /etc/opt/chrome/policies/managed.
+  environment.etc."opt/chrome/policies/managed/classroom.json".text = builtins.toJSON {
+    # Works without a Google account; no sign-in, no sync.
+    BrowserSignin = 0;
+    SyncDisabled = true;
+    MetricsReportingEnabled = false;
+    PromotionalTabsEnabled = false;
+    DefaultBrowserSettingEnabled = false;
+    PasswordManagerEnabled = false;
+
+    WebAppInstallForceList = map webApp [
+      "https://spike.legoeducation.com/"
+      "https://makecode.microbit.org/"
+      "https://scratch.mit.edu/projects/editor/"
+      "https://edu.delightex.com/"
+    ];
+
+    # Skip the "allow this site to use the device" prompts for known hardware.
+    WebUsbAllowDevicesForUrls = [
+      {
+        devices = [{ vendor_id = microbit; product_id = 516; }];   # 0x0204 DAPLink
+        urls = [ "https://makecode.microbit.org" "https://python.microbit.org" "https://createai.microbit.org" ];
+      }
+      {
+        devices = [{ vendor_id = lego; product_id = 8; }];          # 0x0008 SPIKE DFU (firmware update)
+        urls = [ "https://spike.legoeducation.com" ];
+      }
+    ];
+    SerialAllowUsbDevicesForUrls = [
+      {
+        devices = [ { vendor_id = lego; product_id = 9; } { vendor_id = lego; product_id = 16; } ];  # SPIKE hubs
+        urls = [ "https://spike.legoeducation.com" ];
+      }
+    ];
+  };
+}
