@@ -21,7 +21,7 @@ nr="${nr#cdj-zele-}"
 [[ "$nr" =~ ^[0-9]{1,2}$ ]] && (( 10#$nr >= 1 )) || { echo "$usage"; exit 1; }
 host=$(printf "cdj-zele-%02d" "$((10#$nr))")
 
-# Model -> configuration in flake.nix (nixosConfigurations.<model>).
+# Model -> configuration cdj-zele-NN-<model> in flake.nix.
 product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo unknown)
 case "$product" in
   *"EliteBook 840 G1"*) model=hp-elitebook-840-g1 ;;
@@ -73,12 +73,7 @@ mount /dev/disk/by-label/nixos /mnt
 mkdir -p /mnt/boot
 mount -o umask=077 /dev/disk/by-label/BOOT /mnt/boot
 
-# The name is not part of the configuration (one per model), so it is
-# written here; NixOS leaves /etc/hostname alone (networking.hostName = "").
-mkdir -p /mnt/etc
-echo "$host" > /mnt/etc/hostname
-
-nixos-install --flake "${flake}#${model}" --no-root-passwd \
+nixos-install --flake "${flake}#${host}-${model}" --no-root-passwd \
   --option experimental-features "nix-command flakes"
 
 echo "Done. Remove the USB stick and reboot."

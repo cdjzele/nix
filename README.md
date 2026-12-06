@@ -1,10 +1,9 @@
 # Classroom laptops (NixOS)
 
 One NixOS configuration for the classroom laptops, built to match the working
-Lubuntu reference laptop. There is one configuration per model; the install
-script detects the model itself:
+Lubuntu reference laptop. The install script detects the model itself:
 
-| Model | Configuration / hardware file |
+| Model | Model name in configurations / hardware file |
 |---|---|
 | HP EliteBook 840 G1 | `hp-elitebook-840-g1` |
 | HP ProBook 650 G5 | `hp-probook-650-g5` |
@@ -12,14 +11,15 @@ script detects the model itself:
 
 Each laptop gets a number (1–99) at install time and is then called
 `cdj-zele-NN` (e.g. `cdj-zele-08`). Any number works with any model; just
-don't use the same number twice.
+don't use the same number twice. The laptop then follows the configuration
+`cdj-zele-NN-<model>`, e.g. `cdj-zele-08-dell-latitude-5480`.
 
 All laptops boot with **UEFI**.
 
 
 | What | How |
 |---|---|
-| Desktop | XFCE (light), auto-login as `ninja`, Dutch (BE), Belgian keyboard |
+| Desktop | XFCE (light), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex — force-installed by Chrome policy, with desktop icons |
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
@@ -60,7 +60,7 @@ install.sh                     wipe + install one laptop from the live USB
      nix --extra-experimental-features "nix-command flakes" flake lock
      for m in hp-elitebook-840-g1 hp-probook-650-g5 dell-latitude-5480; do
        nix --extra-experimental-features "nix-command flakes" eval --raw \
-         ".#nixosConfigurations.$m.config.system.build.toplevel.drvPath"; echo
+         ".#nixosConfigurations.cdj-zele-01-$m.config.system.build.toplevel.drvPath"; echo
      done
      chown -R '"$(id -u):$(id -g)"' /src'
    ```
@@ -158,15 +158,18 @@ laptops are Belgian AZERTY already.)
   Without Nix: the Docker command above, with `flake update` instead of
   `flake lock`.
 - Apply now on one laptop:
-  `sudo nixos-rebuild switch --flake github:cdjzele/nix#$(cat /etc/cdj-model)`
+  `sudo nixos-rebuild switch --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
 - Something broke? Pick an older generation in the boot menu.
 
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
 - TurboWarp's desktop icon is copied on login; XFCE may ask once to trust the launcher.
-- The laptop's name is stored in `/etc/hostname` on the laptop itself (not in
-  this repository); to rename one: `sudo hostnamectl set-hostname cdj-zele-12`.
+- Each laptop follows the configuration `cdj-zele-NN-<model>` (e.g.
+  `cdj-zele-08-dell-latitude-5480`); the flake has one for every number 01–99
+  and every model. To renumber a laptop, e.g. to 12:
+  `sudo nixos-rebuild boot --flake github:cdjzele/nix#cdj-zele-12-dell-latitude-5480`
+  and reboot.
 - New laptop of a known model: just install it with a new number.
 - New model: add a file in `hardware/`, a line in `models` in `flake.nix`,
   and a line in the model detection in `install.sh` (match on

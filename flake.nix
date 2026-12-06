@@ -12,9 +12,7 @@
     let
       lib = nixpkgs.lib;
 
-      # One configuration per laptop model. install.sh detects the model from
-      # the BIOS and installs the matching one; the laptop's own name
-      # (cdj-zele-NN) lives in /etc/hostname, not here.
+      # Supported laptop models. install.sh detects the model from the BIOS.
       # New model: add a file in hardware/ and a line here (and in install.sh).
       models = {
         hp-elitebook-840-g1 = ./hardware/hp-elitebook-840-g1.nix;
@@ -22,30 +20,42 @@
         dell-latitude-5480  = ./hardware/dell-latitude-5480.nix;
       };
 
-      mkModel = model: hardware: lib.nixosSystem {
-        modules = [
-          nix-flatpak.nixosModules.nix-flatpak
-          hardware
-          ./modules/boot.nix
-          ./modules/base.nix
-          ./modules/users.nix
-          ./modules/desktop.nix
-          ./modules/chrome.nix
-          ./modules/robotics.nix
-          {
-            # Empty: NixOS leaves /etc/hostname alone, install.sh writes it.
-            networking.hostName = "";
-            system.name = model;   # shown in the boot menu instead of "unnamed"
-            # Which configuration this laptop follows (used by auto-upgrade
-            # and handy for `nixos-rebuild --flake ...#$(cat /etc/cdj-model)`).
-            environment.etc."cdj-model".text = model;
-            system.autoUpgrade.flake = "github:cdjzele/nix#${model}";
-          }
-        ];
-      };
+      # Laptop numbers 01..99, hostname cdj-zele-NN.
+      numbers = map (n: lib.fixedWidthNumber 2 n) (lib.range 1 99);
+
+      mkLaptop = model: nr:
+        let
+          host = "cdj-zele-${nr}";
+          config = "${host}-${model}";   # e.g. cdj-zele-08-dell-latitude-5480
+        in
+        lib.nameValuePair config (lib.nixosSystem {
+          modules = [
+            nix-flatpak.nixosModules.nix-flatpak
+            models.${model}
+            ./modules/boot.nix
+            ./modules/base.nix
+            ./modules/users.nix
+            ./modules/desktop.nix
+            ./modules/chrome.nix
+            ./modules/robotics.nix
+            {
+              # The name must be fixed here: when it is left empty, the DHCP
+              # server renames the laptop after login, and then no program
+              # can open a window any more (X11 access is tied to the name).
+              networking.hostName = host;
+              # Which configuration this laptop follows: used by auto-upgrade
+              # and by `nixos-rebuild --flake ...#$(cat /etc/cdj-config)`.
+              environment.etc."cdj-config".text = config;
+              system.autoUpgrade.flake = "github:cdjzele/nix#${config}";
+            }
+          ];
+        });
 
     in
     {
-      nixosConfigurations = lib.mapAttrs mkModel models;
+      # One configuration per laptop number and model (3 x 99). Nix only
+      # evaluates the one that is asked for, so this costs nothing.
+      nixosConfigurations = lib.listToAttrs
+        (lib.concatMap (model: map (mkLaptop model) numbers) (lib.attrNames models));
     };
 }

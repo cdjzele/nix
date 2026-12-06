@@ -3,6 +3,9 @@
 {
   services.xserver.enable = true;
   services.xserver.desktopManager.xfce.enable = true;
+  # No screensaver: it locks the screen, and "ninja" has no password to
+  # unlock it with. The screen still switches off when idle.
+  services.xserver.desktopManager.xfce.enableScreensaver = false;
   services.xserver.displayManager.lightdm.enable = true;
 
   services.displayManager.autoLogin = {
