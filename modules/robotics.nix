@@ -26,7 +26,7 @@ in
     enable = true;
     powerOnBoot = true;
   };
-  services.blueman.enable = true;   # Bluetooth tray applet for XFCE
+  services.blueman.enable = true;   # Bluetooth tray applet
 
   # Firmware patches for Broadcom BCM20702 USB dongles (e.g. ASUS BT400,
   # 0b05:17cb) -- the same file installed by hand on the Lubuntu laptop.

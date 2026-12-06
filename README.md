@@ -19,7 +19,7 @@ All laptops boot with **UEFI**.
 
 | What | How |
 |---|---|
-| Desktop | XFCE (light), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
+| Desktop | LXQt as on Lubuntu (Papirus icons, Chrome + file manager in the panel), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex — force-installed by Chrome policy, with desktop icons |
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
@@ -38,7 +38,7 @@ hardware/dell-latitude-5480.nix per-model kernel modules
 modules/boot.nix                UEFI boot (systemd-boot), disks by label
 modules/base.nix               locale, network, nix, auto-upgrade, ssh
 modules/users.nix              admin + ninja (pupil)
-modules/desktop.nix            XFCE, LightDM auto-login, flatpak/TurboWarp
+modules/desktop.nix            LXQt, LightDM auto-login, flatpak/TurboWarp
 modules/chrome.nix             Chrome + policies + web apps
 modules/robotics.nix           udev rules, Bluetooth, firmware
 install.sh                     wipe + install one laptop from the live USB
@@ -208,7 +208,7 @@ laptops are Belgian AZERTY already.)
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
-- TurboWarp's desktop icon is copied on login; XFCE may ask once to trust the launcher.
+- TurboWarp's desktop icon is copied on login (so it appears from the second login on); the file manager may ask once whether to run the launcher.
 - Each laptop follows the configuration `cdj-zele-NN-<model>` (e.g.
   `cdj-zele-08-dell-latitude-5480`); the flake has one for every number 01–99
   and every model. To renumber a laptop, e.g. to 12:
