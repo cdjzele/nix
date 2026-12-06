@@ -31,15 +31,6 @@ in
   services.xserver.displayManager.lightdm.enable = true;
   services.displayManager.defaultSession = "lxqt";
 
-  # Screen goes black and its backlight off after 5 minutes without use
-  # (X's own default: black after 10 minutes, backlight never off).
-  services.xserver.serverFlagsSection = ''
-    Option "BlankTime" "5"
-    Option "StandbyTime" "5"
-    Option "SuspendTime" "5"
-    Option "OffTime" "5"
-  '';
-
   services.displayManager.autoLogin = {
     enable = true;
     user = "ninja";
@@ -188,6 +179,25 @@ in
   # ~/.config/lxqt come before every system-wide default (and LXQt writes
   # some there itself, e.g. the window manager it picked at the first login).
   # This also undoes anything a pupil changed in the panel or appearance.
+  # Screen off after 5 minutes without use (on mains and on battery).
+  # lxqt-powermanagement takes over X's own screen timers (sets them to 0)
+  # and turns the screen off with "monitorOffCommand", which LXQt does not
+  # set by default, so without it the screen never switches off.
+  environment.etc."cdj/lxqt-lxqt-powermanagement.conf".text = ''
+    [General]
+    __userfile__=true
+    enableBatteryWatcher=true
+    enableIdlenessWatcher=true
+    enableLidWatcher=true
+    monitorIdlenessACTime=00:05:00
+    monitorIdlenessBatteryTime=00:05:00
+    runCheckLevel=1
+  '';
+  environment.etc."cdj/lxqt-power.conf".text = ''
+    [General]
+    __userfile__=true
+    monitorOffCommand=${pkgs.xset}/bin/xset dpms force off
+  '';
   environment.etc."cdj/lxqt-session.conf".text = userFile config.environment.etc."xdg/lxqt/session.conf".text;
   environment.etc."cdj/lxqt-lxqt.conf".text = userFile config.environment.etc."xdg/lxqt/lxqt.conf".text;
   systemd.services.cdj-ninja-lxqt = {
@@ -197,7 +207,7 @@ in
     serviceConfig.Type = "oneshot";
     script = ''
       install -d -o ninja -g users /home/ninja/.config /home/ninja/.config/lxqt
-      for f in session lxqt panel; do
+      for f in session lxqt panel power lxqt-powermanagement; do
         install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
       done
       # Windows key opens the menu (as on Lubuntu); LXQt only binds Alt+F1.
