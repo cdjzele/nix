@@ -88,12 +88,9 @@
     wheelScrollLines=3
   '';
 
-  # Two panels (based on lxqt-panel's panel.conf):
-  #  - "launcher" at the bottom: big app buttons, centered between two
-  #    stretching spacers (the taskbar always takes all free space, so it
-  #    cannot share a panel with centered buttons; and LXQt cannot stack two
-  #    panels on the same screen edge);
-  #  - "panel1" at the top: menu, workspaces, open windows, tray, clock.
+  # One panel at the bottom, as on Lubuntu (based on lxqt-panel's
+  # panel.conf), a bit larger than the default: quick-launch buttons for
+  # Chrome and the file manager instead of "Drop application icons here".
   # lxqt-panel's Nix wrapper puts the package's own panel.conf before
   # /etc/xdg, so a system-wide file cannot change it. Only the user's own
   # ~/.config/lxqt/panel.conf comes first: it is copied there at every boot
@@ -101,37 +98,21 @@
   environment.etc."cdj/lxqt-panel.conf".text = ''
     [General]
     __userfile__=true
-    panels=launcher,panel1
+    panels=panel1
 
-    [launcher]
-    plugins=spacerleft,quicklaunch,spacerright
+    [panel1]
+    plugins=fancymenu,desktopswitch,quicklaunch,taskbar,statusnotifier,tray,mount,volume,worldclock,showdesktop
     position=Bottom
     desktop=0
-    panelSize=56
-    iconSize=48
-
-    [spacerleft]
-    type=spacer
-    expandable=true
-    spaceType=invisible
-
-    [spacerright]
-    type=spacer
-    expandable=true
-    spaceType=invisible
+    panelSize=44
+    iconSize=32
 
     [quicklaunch]
     type=quicklaunch
+    alignment=Left
     apps\1\desktop=/run/current-system/sw/share/applications/google-chrome.desktop
     apps\2\desktop=/run/current-system/sw/share/applications/pcmanfm-qt.desktop
     apps\size=2
-
-    [panel1]
-    plugins=fancymenu,desktopswitch,taskbar,statusnotifier,tray,mount,volume,worldclock,showdesktop
-    position=Top
-    desktop=0
-    panelSize=36
-    iconSize=24
 
     [fancymenu]
     type=fancymenu
