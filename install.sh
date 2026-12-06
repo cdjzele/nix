@@ -1,16 +1,37 @@
 #!/usr/bin/env bash
 # Install a classroom laptop from the NixOS live USB (with network):
 #
-#   sudo bash install.sh cdj-zele-03          # picks the internal disk
-#   sudo bash install.sh cdj-zele-08 /dev/nvme0n1
+#   curl -fsSL https://is.gd/OLyJUg | sudo bash -s 3  # -> cdj-zele-03
+#   sudo bash install.sh 3                            # same, from a saved file
+#   sudo bash install.sh 8 /dev/nvme0n1               # pick the disk yourself
 #
-# WIPES THE WHOLE DISK.
+# The laptop model is detected from the BIOS. WIPES THE WHOLE DISK.
 set -euo pipefail
 
-host="${1:?usage: install.sh <hostname, e.g. cdj-zele-03> [disk]}"
-flake="github:cdjzele/nix"
+# Everything is inside main(), which only runs on the last line: when the
+# script is piped from curl and the download breaks off halfway, nothing runs.
+main() {
 
-[[ "$host" =~ ^cdj-zele-[0-9]{2}$ ]] || { echo "hostname must look like cdj-zele-03"; exit 1; }
+flake="github:cdjzele/nix"
+usage="usage: install.sh <laptop number 1-99> [disk]"
+
+# Laptop number -> cdj-zele-NN (also accepts "08" or "cdj-zele-08").
+nr="${1:?$usage}"
+nr="${nr#cdj-zele-}"
+[[ "$nr" =~ ^[0-9]{1,2}$ ]] && (( 10#$nr >= 1 )) || { echo "$usage"; exit 1; }
+host=$(printf "cdj-zele-%02d" "$((10#$nr))")
+
+# Model -> configuration in flake.nix (nixosConfigurations.<model>).
+product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo unknown)
+case "$product" in
+  *"EliteBook 840 G1"*) model=hp-elitebook-840-g1 ;;
+  *"ProBook 650 G5"*)   model=hp-probook-650-g5 ;;
+  *"Latitude 5480"*)    model=dell-latitude-5480 ;;
+  *)
+    echo "Unknown laptop model: '$product'."
+    echo "Add it in hardware/, flake.nix and install.sh first."
+    exit 1 ;;
+esac
 
 if [ ! -d /sys/firmware/efi ]; then
   echo "The USB stick was started in legacy BIOS mode."
@@ -31,8 +52,10 @@ else
 fi
 [ -b "$disk" ] || { echo "$disk is not a disk"; exit 1; }
 
+echo "Laptop: $product -> $model"
+echo "Name:   $host"
 lsblk -o NAME,SIZE,MODEL,FSTYPE,LABEL "$disk"
-read -r -p "ERASE everything on $disk and install $host? Type YES: " ok
+read -r -p "ERASE everything on $disk and install $host? Type YES: " ok </dev/tty
 [ "$ok" = "YES" ] || exit 1
 
 # GPT: 512 MiB EFI system partition + the rest for NixOS.
@@ -50,7 +73,15 @@ mount /dev/disk/by-label/nixos /mnt
 mkdir -p /mnt/boot
 mount -o umask=077 /dev/disk/by-label/BOOT /mnt/boot
 
-nixos-install --flake "${flake}#${host}" --no-root-passwd \
+# The name is not part of the configuration (one per model), so it is
+# written here; NixOS leaves /etc/hostname alone (networking.hostName = "").
+mkdir -p /mnt/etc
+echo "$host" > /mnt/etc/hostname
+
+nixos-install --flake "${flake}#${model}" --no-root-passwd \
   --option experimental-features "nix-command flakes"
 
 echo "Done. Remove the USB stick and reboot."
+}
+
+main "$@"

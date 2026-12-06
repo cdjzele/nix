@@ -1,16 +1,20 @@
 # Classroom laptops (NixOS)
 
 One NixOS configuration for the classroom laptops, built to match the working
-Lubuntu reference laptop:
+Lubuntu reference laptop. There is one configuration per model; the install
+script detects the model itself:
 
-| Model | Hostnames | Hardware file |
-|---|---|---|
-| HP EliteBook 840 G1 | `cdj-zele-01` … `cdj-zele-05` | `hardware/hp-elitebook-840-g1.nix` |
-| Dell Latitude 5480 | `cdj-zele-06` … `cdj-zele-11` | `hardware/dell-latitude-5480.nix` |
+| Model | Configuration / hardware file |
+|---|---|
+| HP EliteBook 840 G1 | `hp-elitebook-840-g1` |
+| HP ProBook 650 G5 | `hp-probook-650-g5` |
+| Dell Latitude 5480 | `dell-latitude-5480` |
 
-Which number is which model is set in `laptops` in `flake.nix`.
+Each laptop gets a number (1–99) at install time and is then called
+`cdj-zele-NN` (e.g. `cdj-zele-08`). Any number works with any model; just
+don't use the same number twice.
 
-All laptops boot with **UEFI**. (The 5 HP ProBook 650 G5 laptops stay on Windows 11 for now.)
+All laptops boot with **UEFI**.
 
 
 | What | How |
@@ -21,14 +25,15 @@ All laptops boot with **UEFI**. (The 5 HP ProBook 650 G5 laptops stay on Windows
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
-| Bluetooth | BlueZ + blueman; Dell: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
+| Bluetooth | BlueZ + blueman; Dell, ProBook: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
 | Updates | every laptop pulls `github:cdjzele/nix` daily, activates on next boot |
 
 ## Layout
 
 ```
-flake.nix                       laptops: number -> model (cdj-zele-xx)
+flake.nix                       models (one configuration each)
 hardware/hp-elitebook-840-g1.nix
+hardware/hp-probook-650-g5.nix
 hardware/dell-latitude-5480.nix per-model kernel modules
 modules/boot.nix                UEFI boot (systemd-boot), disks by label
 modules/base.nix               locale, network, nix, auto-upgrade, ssh
@@ -37,6 +42,7 @@ modules/desktop.nix            XFCE, LightDM auto-login, flatpak/TurboWarp
 modules/chrome.nix             Chrome + policies + web apps
 modules/robotics.nix           udev rules, Bluetooth, firmware
 install.sh                     wipe + install one laptop from the live USB
+                               (detects the model, writes the cdj-zele-NN name)
 ```
 
 ## Before the first install
@@ -44,8 +50,22 @@ install.sh                     wipe + install one laptop from the live USB
 1. **Admin password**: `mkpasswd -m yescrypt` and put the hash in `modules/users.nix`
    (the build refuses to continue while it says `REPLACE-ME`).
    Optionally add your SSH public key there too.
-2. **Lock the inputs**: on any machine with Nix, run `nix flake lock` and commit
-   `flake.lock`. Laptops then all build exactly the same versions.
+2. **Lock the inputs**: `flake.lock` must be committed. Without it, the install
+   fails with *cannot write modified lock file of flake 'github:cdjzele/nix'*.
+   To (re)generate it on a machine with Nix: `nix flake lock`. Without Nix,
+   use Docker (from the repository folder; also checks that every model builds):
+   ```
+   docker run --rm -v "$PWD":/src -w /src nixos/nix sh -c '
+     git config --global --add safe.directory /src
+     nix --extra-experimental-features "nix-command flakes" flake lock
+     for m in hp-elitebook-840-g1 hp-probook-650-g5 dell-latitude-5480; do
+       nix --extra-experimental-features "nix-command flakes" eval --raw \
+         ".#nixosConfigurations.$m.config.system.build.toplevel.drvPath"; echo
+     done
+     chown -R '"$(id -u):$(id -g)"' /src'
+   ```
+   The last line gives the files back to you (Docker runs as root).
+   New files must be known to git first (`git add`), or Nix does not see them.
 3. Commit and push.
 
 ## Making the USB stick (once)
@@ -60,35 +80,64 @@ install.sh                     wipe + install one laptop from the live USB
 
 1. Plug in a network cable if possible (easier than Wi-Fi).
 2. Insert the USB stick, switch the laptop on and open the boot menu:
-   - HP EliteBook: **F9** (BIOS setup: F10)
+   - HP EliteBook / ProBook: **F9** (BIOS setup: F10)
    - Dell Latitude: **F12** (BIOS setup: F2)
 
    Choose the **UEFI** entry for the USB stick. (On the EliteBook, set
    *Boot Mode* to *UEFI Native* or *UEFI Hybrid* in the BIOS; Secure Boot off.
-   On the Dell, Secure Boot off.) The install script refuses to run when the
+   On the ProBook and the Dell, Secure Boot off.) The install script refuses to run when the
    stick was started in legacy mode.
-3. NixOS starts on a text console. **Wi-Fi only:** `sudo nmtui` →
-   *Activate a connection* → pick the network.
-4. Download the install script:
+
+   In the USB stick's own boot menu, pick the default **Linux LTS** entry
+   (LTS = long-term support kernel). Only if some hardware does not work
+   (e.g. no Wi-Fi), try the *latest kernel* entry; then that model also needs
+   `boot.kernelPackages = pkgs.linuxPackages_latest;` in its `hardware/` file.
+3. NixOS starts on a text console with a **QWERTY** keyboard layout. Switch to
+   Belgian AZERTY first (see [below](#switching-the-live-usb-to-azerty)):
+   on the AZERTY keyboard type `sudo loqdkeys be)lqtin&` and press Enter.
+4. **Wi-Fi only:** `sudo nmtui` → *Activate a connection* → pick the network.
+5. Download and run the install script with this laptop's **number** (1–99,
+   a different one for every laptop). Short version, using the tiny URL,
+   for laptop 8:
    ```
-   curl -LO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh
+   curl -fsSL https://is.gd/OLyJUg | sudo bash -s 8
    ```
-   or using a tiny URL:
+   It becomes `cdj-zele-08`. The model is detected automatically, and the
+   internal disk (SATA or NVMe) too; with more than one disk, add it at the
+   end: `curl -fsSL https://is.gd/OLyJUg | sudo bash -s 8 /dev/nvme0n1`.
+
+   Long version (same thing, script saved to a file first):
    ```
-   curl -LO https://is.gd/OLyJUg
+   curl -fsSLO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh
+   sudo bash install.sh 8
    ```
-5. Run it with this laptop's name (`cdj-zele-01` … `cdj-zele-11`, each one
-   different, matching the model in the table above):
-   ```
-   sudo bash install.sh cdj-zele-08
-   ```
-   It finds the internal disk (SATA or NVMe) itself; with more than one disk,
-   add it: `sudo bash install.sh cdj-zele-08 /dev/nvme0n1`.
-6. It shows the disk and asks for confirmation: type **YES** (capitals).
-   **This erases the whole laptop.**
+6. It shows the detected model, the name and the disk, and asks for
+   confirmation: type **YES** (capitals). **This erases the whole laptop.**
 7. Wait for the download and install (roughly 10–30 minutes).
 8. When it prints *Done*, run `reboot` and remove the USB stick.
 9. Put a sticker with the name (`cdj-zele-08`) on the laptop.
+
+### Switching the live USB to AZERTY
+
+The NixOS live USB uses a US QWERTY layout, so on these Belgian AZERTY laptops
+most keys are in the wrong place until you switch. The command is:
+
+```
+sudo loadkeys be-latin1
+```
+
+but because the layout is still QWERTY while you type it, press these keys
+on the AZERTY keyboard:
+
+| To get | Press (AZERTY key) |
+|---|---|
+| `a` | **Q** |
+| `-` | **)** (right of the 0 key, no Shift) |
+| `1` | **&** (no Shift) |
+
+So you type `sudo loqdkeys be)lqtin&` and press Enter. From then on the
+keyboard behaves as printed. (Only the live USB needs this; the installed
+laptops are Belgian AZERTY already.)
 
 ## Checking a freshly installed laptop
 
@@ -106,11 +155,20 @@ install.sh                     wipe + install one laptop from the live USB
 - Change something → commit → push. Every laptop picks it up within a day and
   switches on the next reboot.
 - Update software: `nix flake update`, commit `flake.lock`, push.
-- Apply now on one laptop: `sudo nixos-rebuild switch --flake github:cdjzele/nix`
+  Without Nix: the Docker command above, with `flake update` instead of
+  `flake lock`.
+- Apply now on one laptop:
+  `sudo nixos-rebuild switch --flake github:cdjzele/nix#$(cat /etc/cdj-model)`
 - Something broke? Pick an older generation in the boot menu.
 
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
 - TurboWarp's desktop icon is copied on login; XFCE may ask once to trust the launcher.
-- New laptop: add a line to `laptops` in `flake.nix`. New model: also add a file in `hardware/`.
+- The laptop's name is stored in `/etc/hostname` on the laptop itself (not in
+  this repository); to rename one: `sudo hostnamectl set-hostname cdj-zele-12`.
+- New laptop of a known model: just install it with a new number.
+- New model: add a file in `hardware/`, a line in `models` in `flake.nix`,
+  and a line in the model detection in `install.sh` (match on
+  `cat /sys/class/dmi/id/product_name`). Until then the script refuses to
+  install on it.

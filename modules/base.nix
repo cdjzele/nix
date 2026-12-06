@@ -18,9 +18,9 @@
   services.avahi = {
     enable = true;
     nssmdns4 = true;
-    publish = {
-      enable = true;
-      addresses = true;
+    settings.publish = {
+      disable-publishing = false;
+      publish-addresses = true;
     };
   };
 
@@ -37,12 +37,12 @@
     options = "--delete-older-than 14d";
   };
 
-  # Every laptop pulls this repository once a day and builds its own host
-  # (selected by hostname). The new version is activated on the next boot,
-  # so a running lesson is never disturbed.
+  # Every laptop pulls this repository once a day and builds the configuration
+  # for its model (system.autoUpgrade.flake is set per model in flake.nix).
+  # The new version is activated on the next boot, so a running lesson is
+  # never disturbed.
   system.autoUpgrade = {
     enable = true;
-    flake = "github:cdjzele/nix";
     operation = "boot";
     dates = "daily";
     randomizedDelaySec = "30min";

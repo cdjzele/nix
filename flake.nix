@@ -3,33 +3,26 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=v0.8.0";
+    # "refs/tags/": the repo also has a *branch* called v0.8.0 (different
+    # commit); a plain "v0.8.0" makes Nix pick the branch.
+    nix-flatpak.url = "github:gmodena/nix-flatpak?ref=refs/tags/v0.8.0";
   };
 
   outputs = { self, nixpkgs, nix-flatpak, ... }:
     let
       lib = nixpkgs.lib;
 
-      hp   = ./hardware/hp-elitebook-840-g1.nix;
-      dell = ./hardware/dell-latitude-5480.nix;
-
-      # Laptop number -> model. Hostnames become cdj-zele-01, cdj-zele-02, ...
-      # Add a laptop by adding a line.
-      laptops = {
-        "01" = hp;
-        "02" = hp;
-        "03" = hp;
-        "04" = hp;
-        "05" = hp;
-        "06" = dell;
-        "07" = dell;
-        "08" = dell;
-        "09" = dell;
-        "10" = dell;
-        "11" = dell;
+      # One configuration per laptop model. install.sh detects the model from
+      # the BIOS and installs the matching one; the laptop's own name
+      # (cdj-zele-NN) lives in /etc/hostname, not here.
+      # New model: add a file in hardware/ and a line here (and in install.sh).
+      models = {
+        hp-elitebook-840-g1 = ./hardware/hp-elitebook-840-g1.nix;
+        hp-probook-650-g5   = ./hardware/hp-probook-650-g5.nix;
+        dell-latitude-5480  = ./hardware/dell-latitude-5480.nix;
       };
 
-      mkHost = hardware: name: lib.nixosSystem {
+      mkModel = model: hardware: lib.nixosSystem {
         modules = [
           nix-flatpak.nixosModules.nix-flatpak
           hardware
@@ -39,14 +32,20 @@
           ./modules/desktop.nix
           ./modules/chrome.nix
           ./modules/robotics.nix
-          { networking.hostName = name; }
+          {
+            # Empty: NixOS leaves /etc/hostname alone, install.sh writes it.
+            networking.hostName = "";
+            system.name = model;   # shown in the boot menu instead of "unnamed"
+            # Which configuration this laptop follows (used by auto-upgrade
+            # and handy for `nixos-rebuild --flake ...#$(cat /etc/cdj-model)`).
+            environment.etc."cdj-model".text = model;
+            system.autoUpgrade.flake = "github:cdjzele/nix#${model}";
+          }
         ];
       };
 
     in
     {
-      nixosConfigurations = lib.mapAttrs'
-        (nr: hardware: lib.nameValuePair "cdj-zele-${nr}" (mkHost hardware "cdj-zele-${nr}"))
-        laptops;
+      nixosConfigurations = lib.mapAttrs mkModel models;
     };
 }

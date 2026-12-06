@@ -11,7 +11,7 @@
   };
 
   # Keep XFCE minimal.
-  environment.xfce.excludePackages = with pkgs.xfce; [
+  environment.xfce.excludePackages = with pkgs; [
     parole
     ristretto
     xfce4-taskmanager
