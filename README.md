@@ -19,7 +19,7 @@ All laptops boot with **UEFI**.
 
 | What | How |
 |---|---|
-| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
+| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu), auto-login as `ninja`, no screen lock, screen off after 5 minutes idle, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex, ViKiD — force-installed by Chrome policy, with desktop icons |
 | Zed | Text/code editor (nixpkgs `zed-editor`; needs a Vulkan graphics driver) |

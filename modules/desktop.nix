@@ -31,6 +31,15 @@ in
   services.xserver.displayManager.lightdm.enable = true;
   services.displayManager.defaultSession = "lxqt";
 
+  # Screen goes black and its backlight off after 5 minutes without use
+  # (X's own default: black after 10 minutes, backlight never off).
+  services.xserver.serverFlagsSection = ''
+    Option "BlankTime" "5"
+    Option "StandbyTime" "5"
+    Option "SuspendTime" "5"
+    Option "OffTime" "5"
+  '';
+
   services.displayManager.autoLogin = {
     enable = true;
     user = "ninja";
