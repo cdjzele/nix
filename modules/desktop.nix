@@ -207,11 +207,13 @@ in
   environment.etc."cdj/lxqt-session.conf".text = userFile config.environment.etc."xdg/lxqt/session.conf".text;
   environment.etc."cdj/lxqt-lxqt.conf".text = userFile config.environment.etc."xdg/lxqt/lxqt.conf".text;
   # Zed: no AI features (agent, edit predictions, sign-in for AI), no
-  # telemetry. Reset at every boot like the LXQt settings.
+  # telemetry, dark theme. Reset at every boot like the LXQt settings, so the
+  # choices in Zed's welcome screen (shown once per laptop) do not matter.
   environment.etc."cdj/zed-settings.json".text = builtins.toJSON {
     disable_ai = true;
     telemetry = { diagnostics = false; metrics = false; };
     auto_update = false;
+    theme = { mode = "dark"; light = "One Light"; dark = "One Dark"; };
   };
   systemd.services.cdj-ninja-lxqt = {
     description = "Reset the pupil's LXQt settings";
