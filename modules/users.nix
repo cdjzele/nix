@@ -20,6 +20,13 @@ in
     ];
   };
 
+  # sudo without a password when logged in over SSH with agent forwarding
+  # (ssh -A) and the admin's SSH key in the agent: checked against
+  # /etc/ssh/authorized_keys.d/admin (managed by NixOS, not writable by
+  # users). Allows remote maintenance; the password keeps working as before.
+  security.pam.sshAgentAuth.enable = true;
+  security.pam.services.sudo.sshAgentAuth = true;
+
   # Pupil account: logs in automatically, no password, no admin rights.
   users.users.ninja = {
     isNormalUser = true;
