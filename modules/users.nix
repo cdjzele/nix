@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   # Replace with the output of:  mkpasswd -m yescrypt
-  adminHash = "REPLACE-ME";
+  adminHash = "$y$j9T$kDuUuZ.IDexUhbCDxtf5G.$ZPgeTYusimmgxqRr8OHySx.PbrMFhHfdTjg/Cz.jG6.";
 in
 {
   # Accounts are defined only here; passwd changes on a laptop do not persist.
@@ -16,7 +16,7 @@ in
     extraGroups = [ "wheel" "networkmanager" "dialout" "plugdev" ];
     hashedPassword = adminHash;
     openssh.authorizedKeys.keys = [
-      # "ssh-ed25519 AAAA... admin@pc"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ5I9ySX33CefqVT4+klPwSxTJrAO7u9yaWFpOxC/B4U peter@STS-MINI-PC"
     ];
   };
 
