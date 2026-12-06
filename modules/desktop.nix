@@ -17,6 +17,7 @@ let
     (chromeApp "mcmafngehdlkdbalhhjdclldacchajan")  # MakeCode
     (chromeApp "acinfnmkbgebpkcmdajillkigindgodg")  # Scratch
     (chromeApp "onhfehddncknibfjfiainpjlopimgabj")  # Delightex
+    (chromeApp "opiniemdapoofafkdlicdfoeepffdncf")  # ViKiD
     "/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop"
     "${apps}/dev.zed.Zed.desktop"
   ];
