@@ -1,5 +1,5 @@
 # LXQt desktop (as on Lubuntu), auto-login as "ninja", TurboWarp via Flathub.
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   services.xserver.enable = true;
   services.xserver.desktopManager.lxqt.enable = true;
@@ -24,11 +24,54 @@
   environment.systemPackages = with pkgs; [
     xdg-user-dirs
     papirus-icon-theme
+    xfwm4
   ];
+
+  # Window manager: xfwm4 (from XFCE) instead of Openbox, because it has
+  # themes with larger title bars and buttons. Its settings live in xfconf.
+  programs.xfconf.enable = true;
+  environment.etc."xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml".text = ''
+    <?xml version="1.0" encoding="UTF-8"?>
+    <channel name="xfwm4" version="1.0">
+      <property name="general" type="empty">
+        <property name="theme" type="string" value="Default-hdpi"/>
+        <property name="title_font" type="string" value="Sans Bold 12"/>
+        <property name="workspace_count" type="int" value="4"/>
+      </property>
+    </channel>
+  '';
+
+  # System-wide LXQt defaults in /etc/xdg (used where the LXQt packages ship
+  # no default of their own in etc/xdg).
+  # Based on lxqt-session's session.conf, plus the window manager.
+  environment.etc."xdg/lxqt/session.conf".text = ''
+    [General]
+    leave_confirmation=true
+    window_manager=xfwm4
+
+    [Environment]
+    GTK_CSD=0
+    GTK_OVERLAY_SCROLLING=0
+
+    [Mouse]
+    cursor_size=24
+    cursor_theme=whiteglass
+    acc_factor=20
+    acc_threshold=10
+    left_handed=false
+
+    [Keyboard]
+    delay=500
+    interval=30
+    beep=false
+
+    [Font]
+    antialias=true
+    hinting=true
+    dpi=96
+  '';
   programs.nm-applet.enable = true;
 
-  # System-wide LXQt defaults (/etc/xdg comes before the built-in defaults;
-  # a user's own changes in ~/.config/lxqt still win).
   # Based on lxqt-session's lxqt.conf: only the icon theme is changed.
   environment.etc."xdg/lxqt/lxqt.conf".text = ''
     [General]
@@ -45,15 +88,50 @@
     wheelScrollLines=3
   '';
 
-  # Based on lxqt-panel's panel.conf: quick-launch buttons for Chrome and
-  # the file manager instead of an empty "Drop application icons here".
-  environment.etc."xdg/lxqt/panel.conf".text = ''
-    panels=panel1
+  # Two panels (based on lxqt-panel's panel.conf):
+  #  - "launcher" at the bottom: big app buttons, centered between two
+  #    stretching spacers (the taskbar always takes all free space, so it
+  #    cannot share a panel with centered buttons; and LXQt cannot stack two
+  #    panels on the same screen edge);
+  #  - "panel1" at the top: menu, workspaces, open windows, tray, clock.
+  # lxqt-panel's Nix wrapper puts the package's own panel.conf before
+  # /etc/xdg, so a system-wide file cannot change it. Only the user's own
+  # ~/.config/lxqt/panel.conf comes first: it is copied there at every boot
+  # (which also undoes any changes a pupil made to the panel).
+  environment.etc."cdj/lxqt-panel.conf".text = ''
+    [General]
+    __userfile__=true
+    panels=launcher,panel1
 
-    [panel1]
-    plugins=fancymenu,desktopswitch,quicklaunch,taskbar,statusnotifier,tray,mount,volume,worldclock,showdesktop
+    [launcher]
+    plugins=spacerleft,quicklaunch,spacerright
     position=Bottom
     desktop=0
+    panelSize=56
+    iconSize=48
+
+    [spacerleft]
+    type=spacer
+    expandable=true
+    spaceType=invisible
+
+    [spacerright]
+    type=spacer
+    expandable=true
+    spaceType=invisible
+
+    [quicklaunch]
+    type=quicklaunch
+    apps\1\desktop=/run/current-system/sw/share/applications/google-chrome.desktop
+    apps\2\desktop=/run/current-system/sw/share/applications/pcmanfm-qt.desktop
+    apps\size=2
+
+    [panel1]
+    plugins=fancymenu,desktopswitch,taskbar,statusnotifier,tray,mount,volume,worldclock,showdesktop
+    position=Top
+    desktop=0
+    panelSize=36
+    iconSize=24
 
     [fancymenu]
     type=fancymenu
@@ -64,13 +142,6 @@
 
     [desktopswitch]
     type=desktopswitch
-
-    [quicklaunch]
-    type=quicklaunch
-    alignment=Left
-    apps\1\desktop=/run/current-system/sw/share/applications/google-chrome.desktop
-    apps\2\desktop=/run/current-system/sw/share/applications/pcmanfm-qt.desktop
-    apps\size=2
 
     [taskbar]
     type=taskbar
@@ -99,6 +170,18 @@
     [tray]
     type=tray
   '';
+  systemd.services.cdj-ninja-panel = {
+    description = "Reset the pupil's LXQt panel layout";
+    wantedBy = [ "display-manager.service" ];
+    before = [ "display-manager.service" ];
+    serviceConfig.Type = "oneshot";
+    script = ''
+      install -d -o ninja -g users /home/ninja/.config /home/ninja/.config/lxqt
+      install -m 644 -o ninja -g users \
+        ${config.environment.etc."cdj/lxqt-panel.conf".source} \
+        /home/ninja/.config/lxqt/panel.conf
+    '';
+  };
 
   # Flatpak is only used for TurboWarp (not packaged in nixpkgs).
   services.flatpak = {

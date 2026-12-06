@@ -21,6 +21,16 @@ in
     })
   ];
 
+  # Chrome locks its profile with a file that contains the computer's name.
+  # After a crash, power loss or a renamed laptop, that stale lock makes
+  # Chrome refuse to start ("profile in use on another computer") without
+  # showing anything. Remove it at login when Chrome is not running.
+  system.userActivationScripts.chromeStaleLock.text = ''
+    if ! ${pkgs.procps}/bin/pgrep -u "$(id -u)" -x chrome >/dev/null; then
+      rm -f "$HOME"/.config/google-chrome/Singleton{Lock,Cookie,Socket}
+    fi
+  '';
+
   # Google Chrome reads managed policies from /etc/opt/chrome/policies/managed.
   environment.etc."opt/chrome/policies/managed/classroom.json".text = builtins.toJSON {
     # Works without a Google account; no sign-in, no sync.

@@ -19,7 +19,7 @@ All laptops boot with **UEFI**.
 
 | What | How |
 |---|---|
-| Desktop | LXQt as on Lubuntu (Papirus icons, Chrome + file manager in the panel), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
+| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; big centered app bar at the bottom, menu/windows/clock at the top; panel reset at every boot), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex — force-installed by Chrome policy, with desktop icons |
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
