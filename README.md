@@ -19,9 +19,10 @@ All laptops boot with **UEFI**.
 
 | What | How |
 |---|---|
-| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger; panel reset at every boot), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
+| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu), auto-login as `ninja`, no screen lock, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
-| Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex — force-installed by Chrome policy, with desktop icons |
+| Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex, ViKiD — force-installed by Chrome policy, with desktop icons |
+| Zed | Text/code editor (nixpkgs `zed-editor`; needs a Vulkan graphics driver) |
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
@@ -187,7 +188,8 @@ laptops are Belgian AZERTY already.)
 ## Checking a freshly installed laptop
 
 1. It logs in automatically as `ninja`.
-2. Open Chrome once: SPIKE, MakeCode, Scratch and Delightex appear on the desktop.
+2. Open Chrome once: SPIKE, MakeCode, Scratch, Delightex and ViKiD appear on the desktop
+   (their buttons in the bottom bar appear after the next restart).
    TurboWarp appears after the first login (Flathub download in the background).
 3. LEGO hub over USB: connect in the SPIKE app (let a firmware update finish if asked).
 4. micro:bit over USB: *Connect device* in MakeCode, then *Download*.
