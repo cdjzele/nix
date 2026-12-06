@@ -17,6 +17,7 @@ in
     hashedPassword = adminHash;
     openssh.authorizedKeys.keys = [
       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ5I9ySX33CefqVT4+klPwSxTJrAO7u9yaWFpOxC/B4U peter@STS-MINI-PC"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIL84uox+Oii23sn5kU9it3A9zjdOlynj4NqeP6rtTlS4 pvandroid"
     ];
   };
 
