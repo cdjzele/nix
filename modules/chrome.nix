@@ -46,6 +46,7 @@ in
       "https://makecode.microbit.org/"
       "https://scratch.mit.edu/projects/editor/"
       "https://edu.delightex.com/"
+      "https://vikid.be/"
     ];
 
     # Skip the "allow this site to use the device" prompts for known hardware.

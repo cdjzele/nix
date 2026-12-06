@@ -1,8 +1,28 @@
 # LXQt desktop (as on Lubuntu), auto-login as "ninja", TurboWarp via Flathub.
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 let
   # Mark a config file as the user's own (LXQt writes this marker itself).
   userFile = builtins.replaceStrings [ "[General]\n" ] [ "[General]\n__userfile__=true\n" ];
+
+  # Buttons in the bottom bar. Chrome creates the web apps' launchers itself,
+  # in the pupil's home (ids: see ~/.local/share/applications on a laptop).
+  # A button whose file does not exist yet (before Chrome's first start) is
+  # simply not shown.
+  apps = "/run/current-system/sw/share/applications";
+  chromeApp = id: "/home/ninja/.local/share/applications/chrome-${id}-Default.desktop";
+  launchers = [
+    "${apps}/google-chrome.desktop"
+    "${apps}/pcmanfm-qt.desktop"
+    (chromeApp "hoiikmppipjhjfaalhmpnmhffgbgpcnf")  # SPIKE
+    (chromeApp "mcmafngehdlkdbalhhjdclldacchajan")  # MakeCode
+    (chromeApp "acinfnmkbgebpkcmdajillkigindgodg")  # Scratch
+    (chromeApp "onhfehddncknibfjfiainpjlopimgabj")  # Delightex
+    "/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop"
+    "${apps}/dev.zed.Zed.desktop"
+  ];
+  quicklaunch = lib.concatStrings (lib.imap1
+    (i: f: "apps\\${toString i}\\desktop=${f}\n") launchers)
+    + "apps\\size=${toString (lib.length launchers)}";
 in
 {
   services.xserver.enable = true;
@@ -29,6 +49,7 @@ in
     xdg-user-dirs
     papirus-icon-theme
     xfwm4
+    zed-editor   # text/code editor (needs a Vulkan GPU driver)
   ];
 
   # Window manager: xfwm4 (from XFCE) instead of Openbox, because it has
@@ -94,7 +115,7 @@ in
 
   # One panel at the bottom, as on Lubuntu (based on lxqt-panel's
   # panel.conf), a bit larger than the default: quick-launch buttons for
-  # Chrome and the file manager instead of "Drop application icons here".
+  # all classroom apps instead of "Drop application icons here".
   # lxqt-panel's Nix wrapper puts the package's own panel.conf before
   # /etc/xdg, so a system-wide file cannot change it. Only the user's own
   # ~/.config/lxqt/panel.conf comes first: it is copied there at every boot
@@ -114,9 +135,7 @@ in
     [quicklaunch]
     type=quicklaunch
     alignment=Left
-    apps\1\desktop=/run/current-system/sw/share/applications/google-chrome.desktop
-    apps\2\desktop=/run/current-system/sw/share/applications/pcmanfm-qt.desktop
-    apps\size=2
+    ${quicklaunch}
 
     [fancymenu]
     type=fancymenu
@@ -171,6 +190,13 @@ in
       for f in session lxqt panel; do
         install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
       done
+      # Windows key opens the menu (as on Lubuntu); LXQt only binds Alt+F1.
+      # This file is filled by LXQt itself, so only add the key if missing.
+      keys=/home/ninja/.config/lxqt/globalkeyshortcuts.conf
+      if ! grep -qs '^\[Super_L\.' $keys; then
+        printf '\n[Super_L.1000]\nComment=Show/hide main menu\nEnabled=true\npath=/panel/fancymenu/show_hide\n' >> $keys
+        chown ninja:users $keys
+      fi
     '';
   };
 
