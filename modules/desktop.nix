@@ -1,5 +1,9 @@
 # LXQt desktop (as on Lubuntu), auto-login as "ninja", TurboWarp via Flathub.
 { config, pkgs, ... }:
+let
+  # Mark a config file as the user's own (LXQt writes this marker itself).
+  userFile = builtins.replaceStrings [ "[General]\n" ] [ "[General]\n__userfile__=true\n" ];
+in
 {
   services.xserver.enable = true;
   services.xserver.desktopManager.lxqt.enable = true;
@@ -151,16 +155,22 @@
     [tray]
     type=tray
   '';
-  systemd.services.cdj-ninja-panel = {
-    description = "Reset the pupil's LXQt panel layout";
+  # The pupil's own LXQt settings are reset at every boot: the files in
+  # ~/.config/lxqt come before every system-wide default (and LXQt writes
+  # some there itself, e.g. the window manager it picked at the first login).
+  # This also undoes anything a pupil changed in the panel or appearance.
+  environment.etc."cdj/lxqt-session.conf".text = userFile config.environment.etc."xdg/lxqt/session.conf".text;
+  environment.etc."cdj/lxqt-lxqt.conf".text = userFile config.environment.etc."xdg/lxqt/lxqt.conf".text;
+  systemd.services.cdj-ninja-lxqt = {
+    description = "Reset the pupil's LXQt settings";
     wantedBy = [ "display-manager.service" ];
     before = [ "display-manager.service" ];
     serviceConfig.Type = "oneshot";
     script = ''
       install -d -o ninja -g users /home/ninja/.config /home/ninja/.config/lxqt
-      install -m 644 -o ninja -g users \
-        ${config.environment.etc."cdj/lxqt-panel.conf".source} \
-        /home/ninja/.config/lxqt/panel.conf
+      for f in session lxqt panel; do
+        install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
+      done
     '';
   };
 
