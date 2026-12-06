@@ -73,6 +73,10 @@ install.sh                     wipe + install one laptop from the live USB
    ```
    curl -LO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh
    ```
+   or using a tiny URL:
+   ```
+   curl -LO https://is.gd/OLyJUg
+   ```
 5. Run it with this laptop's name (`cdj-zele-01` … `cdj-zele-11`, each one
    different, matching the model in the table above):
    ```
