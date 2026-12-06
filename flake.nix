@@ -56,6 +56,16 @@
       # One configuration per laptop number and model (3 x 99). Nix only
       # evaluates the one that is asked for, so this costs nothing.
       nixosConfigurations = lib.listToAttrs
-        (lib.concatMap (model: map (mkLaptop model) numbers) (lib.attrNames models));
+        (lib.concatMap (model: map (mkLaptop model) numbers) (lib.attrNames models))
+      // {
+        # The install USB stick (see installer/iso.nix).
+        installer = lib.nixosSystem {
+          modules = [ { nixpkgs.hostPlatform = "x86_64-linux"; } ./installer/iso.nix ];
+        };
+      };
+
+      # nix build .#installer-iso  ->  result/iso/cdj-zele-installer.iso
+      packages.x86_64-linux.installer-iso =
+        self.nixosConfigurations.installer.config.system.build.isoImage;
     };
 }

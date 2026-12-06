@@ -4,8 +4,10 @@
 #   curl -fsSL https://is.gd/OLyJUg | sudo bash -s 3  # -> cdj-zele-03
 #   sudo bash install.sh 3                            # same, from a saved file
 #   sudo bash install.sh 8 /dev/nvme0n1               # pick the disk yourself
+#   bash install.sh --check                           # only check model + UEFI
 #
-# The laptop model is detected from the BIOS. WIPES THE WHOLE DISK.
+# The laptop model is detected from the BIOS (for testing in a virtual
+# machine: CDJ_MODEL=dell-latitude-5480). WIPES THE WHOLE DISK.
 set -euo pipefail
 
 # Everything is inside main(), which only runs on the last line: when the
@@ -15,18 +17,12 @@ main() {
 flake="github:cdjzele/nix"
 usage="usage: install.sh <laptop number 1-99> [disk]"
 
-# Laptop number -> cdj-zele-NN (also accepts "08" or "cdj-zele-08").
-nr="${1:?$usage}"
-nr="${nr#cdj-zele-}"
-[[ "$nr" =~ ^[0-9]{1,2}$ ]] && (( 10#$nr >= 1 )) || { echo "$usage"; exit 1; }
-host=$(printf "cdj-zele-%02d" "$((10#$nr))")
-
 # Model -> configuration cdj-zele-NN-<model> in flake.nix.
 product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || echo unknown)
-case "$product" in
-  *"EliteBook 840 G1"*) model=hp-elitebook-840-g1 ;;
-  *"ProBook 650 G5"*)   model=hp-probook-650-g5 ;;
-  *"Latitude 5480"*)    model=dell-latitude-5480 ;;
+case "${CDJ_MODEL:-$product}" in
+  *"EliteBook 840 G1"*|hp-elitebook-840-g1) model=hp-elitebook-840-g1 ;;
+  *"ProBook 650 G5"*|hp-probook-650-g5)     model=hp-probook-650-g5 ;;
+  *"Latitude 5480"*|dell-latitude-5480)     model=dell-latitude-5480 ;;
   *)
     echo "Unknown laptop model: '$product'."
     echo "Add it in hardware/, flake.nix and install.sh first."
@@ -38,6 +34,17 @@ if [ ! -d /sys/firmware/efi ]; then
   echo "Reboot and pick the UEFI entry for the USB stick in the boot menu."
   exit 1
 fi
+
+if [ "${1:-}" = --check ]; then
+  echo "Model: $model"
+  exit 0
+fi
+
+# Laptop number -> cdj-zele-NN (also accepts "08" or "cdj-zele-08").
+nr="${1:?$usage}"
+nr="${nr#cdj-zele-}"
+[[ "$nr" =~ ^[0-9]{1,2}$ ]] && (( 10#$nr >= 1 )) || { echo "$usage"; exit 1; }
+host=$(printf "cdj-zele-%02d" "$((10#$nr))")
 
 # Default disk: the only internal (non-removable) disk.
 if [ -n "${2:-}" ]; then

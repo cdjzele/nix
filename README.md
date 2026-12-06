@@ -42,7 +42,9 @@ modules/desktop.nix            XFCE, LightDM auto-login, flatpak/TurboWarp
 modules/chrome.nix             Chrome + policies + web apps
 modules/robotics.nix           udev rules, Bluetooth, firmware
 install.sh                     wipe + install one laptop from the live USB
-                               (detects the model, writes the cdj-zele-NN name)
+                               (detects the model, installs cdj-zele-NN-<model>)
+installer/iso.nix              the install USB stick (AZERTY, starts by itself)
+installer/start.sh             its start script: network, number, list stick
 ```
 
 ## Before the first install
@@ -68,18 +70,53 @@ install.sh                     wipe + install one laptop from the live USB
    New files must be known to git first (`git add`), or Nix does not see them.
 3. Commit and push.
 
-## Making the USB stick (once)
+## Making the install USB stick (once)
 
-1. Download the NixOS 26.11 **minimal** ISO from <https://nixos.org/download>.
-2. Write it to a USB stick with Balena Etcher, Ventoy, or
-   `sudo dd if=nixos-minimal-*.iso of=/dev/sdX bs=4M status=progress` (erases the stick).
+The repository builds its own install stick: the NixOS minimal installer
+with a Belgian AZERTY keyboard, which starts the installer by itself and only
+asks for the laptop number.
+
+1. Build the image (on a machine with Nix: `nix build .#installer-iso`; or
+   with Docker, from the repository folder, ~1 GB download, a few minutes):
+   ```
+   docker run --rm -v "$PWD":/src -w /src nixos/nix sh -c '
+     git config --global --add safe.directory /src
+     nix --extra-experimental-features "nix-command flakes" build .#installer-iso -o /tmp/result
+     mkdir -p out && cp /tmp/result/iso/*.iso out/
+     chown -R '"$(id -u):$(id -g)"' /src'
+   ```
+   Result: `out/cdj-zele-installer.iso` (not stored in git).
+2. Write it to a USB stick with Balena Etcher or Rufus (DD mode), or
+   `sudo dd if=out/cdj-zele-installer.iso of=/dev/sdX bs=4M status=progress`.
+   This erases the stick. (Ventoy is not recommended: see the laptop list below.)
+
+The stick only contains the installer. The laptop configuration itself is
+always downloaded fresh from GitHub, so the stick does not need to be rebuilt
+after a change, only after a NixOS release upgrade.
+
+### Optional: laptop list stick
+
+The install stick itself is read-only, so the laptop numbers are remembered on
+a **second USB stick**: format any small stick as FAT32 or exFAT with the
+label **`CDJ`** (or put an empty file `cdj-laptops.txt` on it). Keep it
+plugged in next to the install stick. The installer then keeps a list there,
+one line per laptop: number, serial number, model, date. With it:
+
+- a laptop that was installed before gets its old number again;
+- a new laptop gets the next free number;
+- reusing a number of another laptop asks for confirmation.
+
+Without the list stick, the installer just asks for the number. (Ventoy keeps
+the ISO on a writable partition, but it most likely locks that partition while
+the installer runs, so it cannot hold the list.)
 
 ## Installing a laptop
 
 > Install **one** laptop first and test everything before doing the rest.
 
 1. Plug in a network cable if possible (easier than Wi-Fi).
-2. Insert the USB stick, switch the laptop on and open the boot menu:
+2. Insert the install stick (and the list stick), switch the laptop on and
+   open the boot menu:
    - HP EliteBook / ProBook: **F9** (BIOS setup: F10)
    - Dell Latitude: **F12** (BIOS setup: F2)
 
@@ -92,30 +129,37 @@ install.sh                     wipe + install one laptop from the live USB
    (LTS = long-term support kernel). Only if some hardware does not work
    (e.g. no Wi-Fi), try the *latest kernel* entry; then that model also needs
    `boot.kernelPackages = pkgs.linuxPackages_latest;` in its `hardware/` file.
-3. NixOS starts on a text console with a **QWERTY** keyboard layout. Switch to
-   Belgian AZERTY first (see [below](#switching-the-live-usb-to-azerty)):
-   on the AZERTY keyboard type `sudo loqdkeys be)lqtin&` and press Enter.
-4. **Wi-Fi only:** `sudo nmtui` → *Activate a connection* → pick the network.
-5. Download and run the install script with this laptop's **number** (1–99,
-   a different one for every laptop). Short version, using the tiny URL,
-   for laptop 8:
+3. The installer starts by itself. Without a cable it opens the Wi-Fi menu:
+   pick the network, then *Quit*.
+4. It shows the laptop model and serial number and asks for the **laptop
+   number** (1–99; with the list stick, just press Enter for the proposed one).
+   Number 8 becomes `cdj-zele-08`.
+5. It shows the disk and asks for confirmation: type **YES** (capitals).
+   **This erases the whole laptop.**
+6. Wait for the download and install (roughly 10–30 minutes).
+7. When it says *Done*, remove the stick(s) and press Enter to restart.
+8. Put a sticker with the name (`cdj-zele-08`) on the laptop.
+
+If something goes wrong, the installer stops and shows the error; `sudo
+cdj-install` starts it again. Alt+F2 gives a second console for looking around.
+
+### Without the custom stick
+
+The plain NixOS 26.11 **minimal** ISO from <https://nixos.org/download> works
+too, with a few more steps after booting it:
+
+1. Switch the keyboard to AZERTY: type `sudo loqdkeys be)lqtin&` (see
+   [below](#switching-the-live-usb-to-azerty)).
+2. **Wi-Fi only:** `sudo nmtui` → *Activate a connection* → pick the network.
+3. Run the install script with the laptop number, e.g. 8 (tiny URL):
    ```
    curl -fsSL https://is.gd/OLyJUg | sudo bash -s 8
    ```
-   It becomes `cdj-zele-08`. The model is detected automatically, and the
-   internal disk (SATA or NVMe) too; with more than one disk, add it at the
-   end: `curl -fsSL https://is.gd/OLyJUg | sudo bash -s 8 /dev/nvme0n1`.
-
-   Long version (same thing, script saved to a file first):
-   ```
-   curl -fsSLO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh
-   sudo bash install.sh 8
-   ```
-6. It shows the detected model, the name and the disk, and asks for
-   confirmation: type **YES** (capitals). **This erases the whole laptop.**
-7. Wait for the download and install (roughly 10–30 minutes).
-8. When it prints *Done*, run `reboot` and remove the USB stick.
-9. Put a sticker with the name (`cdj-zele-08`) on the laptop.
+   With more than one internal disk, add it at the end:
+   `curl -fsSL https://is.gd/OLyJUg | sudo bash -s 8 /dev/nvme0n1`.
+   Long version: `curl -fsSLO https://raw.githubusercontent.com/cdjzele/nix/main/install.sh`
+   and `sudo bash install.sh 8`.
+4. Continue at step 5 above; after *Done*, run `reboot`.
 
 ### Switching the live USB to AZERTY
 
