@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Update the classroom laptops, only when YOU run this (they never update by
+# themselves). Run it from a PC on the school network that has the admin SSH
+# key (~/.ssh/id_ed25519); works from Linux and from WSL on Windows.
+#
+#   scripts/update-laptops.sh                # prepare update on all laptops found
+#   scripts/update-laptops.sh 3 5 8-11       # only these laptop numbers
+#   scripts/update-laptops.sh --status       # show version of each laptop
+#   scripts/update-laptops.sh --switch       # apply now (nobody using them!)
+#   scripts/update-laptops.sh --reboot       # prepare, then restart them
+#
+# Default ("boot"): download and build the newest version from GitHub; the
+# laptop keeps running the old version and switches at its next start. So it
+# is safe during a lesson (it does use network and CPU for a few minutes).
+# All laptops get exactly the same commit (the newest one on GitHub main).
+set -euo pipefail
+
+repo="https://github.com/cdjzele/nix"
+mode=boot
+numbers=()
+for arg in "$@"; do
+  case "$arg" in
+    --status) mode=status ;;
+    --switch) mode=switch ;;
+    --reboot) mode=reboot ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    *-*) for ((n = ${arg%-*}; n <= ${arg#*-}; n++)); do numbers+=("$n"); done ;;
+    *) numbers+=("$arg") ;;
+  esac
+done
+# Default: try 1-30; laptops that are off or don't exist are skipped.
+[ ${#numbers[@]} -gt 0 ] || numbers=($(seq 1 30))
+
+# SSH: agent forwarding lets sudo on the laptop check the admin key (no
+# password). Host keys are remembered per laptop name in a separate file.
+if [ -z "${SSH_AUTH_SOCK:-}" ] || ! ssh-add -l >/dev/null 2>&1; then
+  eval "$(ssh-agent -s)" >/dev/null
+  trap 'ssh-agent -k >/dev/null' EXIT
+  ssh-add -q ~/.ssh/id_ed25519
+fi
+known=~/.ssh/known_hosts_cdj
+
+# Find the laptops' addresses (cdj-zele-NN.local, announced by the laptops
+# themselves). WSL cannot resolve *.local names, but Windows can: then all
+# names are looked up in one PowerShell call.
+declare -A addr
+names=()
+for n in "${numbers[@]}"; do names+=("$(printf 'cdj-zele-%02d' "$((10#$n))")"); done
+for h in "${names[@]}"; do
+  addr[$h]=$(getent ahostsv4 "$h.local" 2>/dev/null | awk '{ print $1; exit }') || true
+done
+if command -v powershell.exe >/dev/null; then
+  list=$(printf "'%s.local'," "${names[@]}")
+  while read -r h ip; do
+    [ -n "$ip" ] && [ -z "${addr[${h%.local}]:-}" ] && addr[${h%.local}]=$ip
+  done < <(powershell.exe -NoProfile -Command "foreach (\$n in @(${list%,})) {
+      \$r = Resolve-DnsName \$n -Type A -ErrorAction SilentlyContinue | Select-Object -First 1
+      if (\$r) { \$n + ' ' + \$r.IPAddress } }" 2>/dev/null | tr -d '\r')
+fi
+
+if [ "$mode" != status ]; then
+  rev=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+  echo "Newest version on GitHub: ${rev:0:7}"
+fi
+
+logdir=$(mktemp -d)
+update_one() {
+  local host ip
+  host=$(printf 'cdj-zele-%02d' "$((10#$1))")
+  ip=${addr[$host]:-}
+  if [ -z "$ip" ]; then
+    echo "$host  -        not found (off or not on this network)"
+    return
+  fi
+  local remote
+  # Shown for every mode: running version, and what starts at next boot.
+  local show='run=$(nixos-version --configuration-revision 2>/dev/null | cut -c1-7)
+    pending=""
+    [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ] && pending=" (new version at next start)"
+    echo "runs ${run:-?}$pending"'
+  case "$mode" in
+    status) remote="$show" ;;
+    *)
+      local op=boot; [ "$mode" = switch ] && op=switch
+      remote="set -e
+        sudo nixos-rebuild $op --flake github:cdjzele/nix/$rev#\$(cat /etc/cdj-config) >/dev/null 2>/tmp/cdj-update.log \
+          || { tail -5 /tmp/cdj-update.log; exit 1; }"
+      [ "$mode" != boot ] && remote="$remote
+        sudo flatpak update -y --noninteractive >/dev/null 2>&1 || true"
+      remote="$remote
+        $show"
+      [ "$mode" = reboot ] && remote="$remote
+        echo restarting; sudo systemctl reboot"
+      ;;
+  esac
+  local out
+  if out=$(ssh -n -A -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR \
+      -o HostKeyAlias="$host" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new \
+      "admin@$ip" "$remote" 2>&1); then
+    echo "$host  $ip  OK: $(echo "$out" | tail -2 | tr '\n' ' ')"
+  else
+    echo "$host  $ip  FAILED:"
+    echo "$out" | sed 's/^/      /'
+    if echo "$out" | grep -q "REMOTE HOST IDENTIFICATION HAS CHANGED"; then
+      echo "      (reinstalled? then run: ssh-keygen -R $host -f $known)"
+    fi
+  fi
+}
+
+case "$mode" in
+  status) echo "Checking laptops ${numbers[*]}..." ;;
+  boot)   echo "Preparing the update; laptops switch at their next start..." ;;
+  switch) echo "Applying the update NOW..." ;;
+  reboot) echo "Updating, then restarting the laptops..." ;;
+esac
+for n in "${numbers[@]}"; do
+  update_one "$n" >"$logdir/$n" &
+done
+wait
+for n in "${numbers[@]}"; do cat "$logdir/$n"; done | sort | grep -v "not found" || true
+missing=$(for n in "${numbers[@]}"; do cat "$logdir/$n"; done | grep -c "not found" || true)
+[ "$missing" -gt 0 ] && echo "($missing laptop numbers not found: off, not on this network, or not in use)"
+rm -rf "$logdir"

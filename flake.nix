@@ -43,10 +43,12 @@
               # server renames the laptop after login, and then no program
               # can open a window any more (X11 access is tied to the name).
               networking.hostName = host;
-              # Which configuration this laptop follows: used by auto-upgrade
-              # and by `nixos-rebuild --flake ...#$(cat /etc/cdj-config)`.
+              # Which configuration this laptop follows: used by
+              # scripts/update-laptops.sh (nixos-rebuild --flake ...#<this>).
               environment.etc."cdj-config".text = config;
-              system.autoUpgrade.flake = "github:cdjzele/nix#${config}";
+              # Git commit this system was built from, shown by
+              # `nixos-version --configuration-revision`.
+              system.configurationRevision = self.rev or self.dirtyRev or "unknown";
             }
           ];
         });

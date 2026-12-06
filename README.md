@@ -26,7 +26,7 @@ All laptops boot with **UEFI**.
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
 | Bluetooth | BlueZ + blueman; Dell, ProBook: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
-| Updates | every laptop pulls `github:cdjzele/nix` daily, activates on next boot |
+| Updates | only when the admin runs `scripts/update-laptops.sh` (never automatically) |
 
 ## Layout
 
@@ -36,11 +36,12 @@ hardware/hp-elitebook-840-g1.nix
 hardware/hp-probook-650-g5.nix
 hardware/dell-latitude-5480.nix per-model kernel modules
 modules/boot.nix                UEFI boot (systemd-boot), disks by label
-modules/base.nix               locale, network, nix, auto-upgrade, ssh
+modules/base.nix               locale, network, nix, ssh (no auto-updates)
 modules/users.nix              admin + ninja (pupil)
 modules/desktop.nix            LXQt, LightDM auto-login, flatpak/TurboWarp
 modules/chrome.nix             Chrome + policies + web apps
 modules/robotics.nix           udev rules, Bluetooth, firmware
+scripts/update-laptops.sh      update the laptops (run by the admin)
 install.sh                     wipe + install one laptop from the live USB
                                (detects the model, installs cdj-zele-NN-<model>)
 installer/iso.nix              the install USB stick (AZERTY, starts by itself)
@@ -196,14 +197,33 @@ laptops are Belgian AZERTY already.)
 
 ## Maintaining
 
-- Change something → commit → push. Every laptop picks it up within a day and
-  switches on the next reboot.
-- Update software: `nix flake update`, commit `flake.lock`, push.
-  Without Nix: the Docker command above, with `flake update` instead of
-  `flake lock`.
-- Apply now on one laptop:
-  `sudo nixos-rebuild switch --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
-- Something broke? Pick an older generation in the boot menu.
+The laptops **never update by themselves**. Pushing to GitHub changes
+nothing on them until you run the update script, from a PC on the school
+network with the admin SSH key (Linux, or WSL on Windows):
+
+```
+scripts/update-laptops.sh --status     # which version each laptop runs
+scripts/update-laptops.sh              # prepare the newest version on all laptops
+scripts/update-laptops.sh 3 5 8-11     # ... or only on some laptops
+scripts/update-laptops.sh --switch     # apply right away (nobody working on them!)
+scripts/update-laptops.sh --reboot     # prepare, then restart them
+```
+
+- Without `--switch`/`--reboot` it is safe during a lesson: the laptops
+  download and build the update (a few minutes of network and CPU), keep
+  running the old version, and switch at their **next start**.
+- All laptops get exactly the same commit: the newest one on `main`.
+- Laptops that are off are skipped; run the script again later for those.
+  `--status` shows which ones are behind.
+- It uses `sudo` on the laptops without a password through the forwarded SSH
+  agent (`ssh -A`), so only a PC with the admin key can do this.
+- TurboWarp (Flatpak) is updated with `--switch` or `--reboot`.
+- Update software (Chrome, NixOS): `nix flake update`, commit `flake.lock`,
+  push, then run the script. Without Nix: the Docker command above, with
+  `flake update` instead of `flake lock`.
+- By hand on one laptop (as admin):
+  `sudo nixos-rebuild boot --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
+- Something broke? Pick an older generation in the boot menu (shown at start).
 
 ## Notes
 

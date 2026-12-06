@@ -37,17 +37,9 @@
     options = "--delete-older-than 14d";
   };
 
-  # Every laptop pulls this repository once a day and builds the configuration
-  # for its model (system.autoUpgrade.flake is set per model in flake.nix).
-  # The new version is activated on the next boot, so a running lesson is
-  # never disturbed.
-  system.autoUpgrade = {
-    enable = true;
-    operation = "boot";
-    dates = "daily";
-    randomizedDelaySec = "30min";
-    allowReboot = false;
-  };
+  # No automatic updates: laptops are only updated when the admin runs
+  # scripts/update-laptops.sh, so nothing changes during a lesson.
+  system.autoUpgrade.enable = false;
 
   # Remote administration for the admin account (key-only).
   services.openssh = {

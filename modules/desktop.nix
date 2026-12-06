@@ -187,10 +187,8 @@
   services.flatpak = {
     enable = true;
     packages = [ "org.turbowarp.TurboWarp" ];
-    update.auto = {
-      enable = true;
-      onCalendar = "weekly";
-    };
+    # No automatic updates; scripts/update-laptops.sh updates it.
+    update.auto.enable = false;
   };
   xdg.portal = {
     enable = true;
