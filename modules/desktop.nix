@@ -9,15 +9,21 @@ let
   # A button whose file does not exist yet (before Chrome's first start) is
   # simply not shown.
   apps = "/run/current-system/sw/share/applications";
+  # The web apps force-installed by Chrome (chrome.nix), with the names shown
+  # under their icons (Chrome takes the website's name, e.g.
+  # "scratch.mit.edu/projects/editor/").
+  webApps = [
+    { id = "hoiikmppipjhjfaalhmpnmhffgbgpcnf"; name = "SPIKE"; }
+    { id = "mcmafngehdlkdbalhhjdclldacchajan"; name = "MakeCode"; }
+    { id = "acinfnmkbgebpkcmdajillkigindgodg"; name = "Scratch"; }
+    { id = "onhfehddncknibfjfiainpjlopimgabj"; name = "Delightex"; }
+    { id = "opiniemdapoofafkdlicdfoeepffdncf"; name = "ViKiD"; }
+  ];
   chromeApp = id: "/home/ninja/.local/share/applications/chrome-${id}-Default.desktop";
   launchers = [
     "${apps}/google-chrome.desktop"
     "${apps}/pcmanfm-qt.desktop"
-    (chromeApp "hoiikmppipjhjfaalhmpnmhffgbgpcnf")  # SPIKE
-    (chromeApp "mcmafngehdlkdbalhhjdclldacchajan")  # MakeCode
-    (chromeApp "acinfnmkbgebpkcmdajillkigindgodg")  # Scratch
-    (chromeApp "onhfehddncknibfjfiainpjlopimgabj")  # Delightex
-    (chromeApp "opiniemdapoofafkdlicdfoeepffdncf")  # ViKiD
+  ] ++ map (a: chromeApp a.id) webApps ++ [
     "/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop"
     "${apps}/dev.zed.Zed.desktop"
   ];
@@ -200,6 +206,13 @@ in
   '';
   environment.etc."cdj/lxqt-session.conf".text = userFile config.environment.etc."xdg/lxqt/session.conf".text;
   environment.etc."cdj/lxqt-lxqt.conf".text = userFile config.environment.etc."xdg/lxqt/lxqt.conf".text;
+  # Zed: no AI features (agent, edit predictions, sign-in for AI), no
+  # telemetry. Reset at every boot like the LXQt settings.
+  environment.etc."cdj/zed-settings.json".text = builtins.toJSON {
+    disable_ai = true;
+    telemetry = { diagnostics = false; metrics = false; };
+    auto_update = false;
+  };
   systemd.services.cdj-ninja-lxqt = {
     description = "Reset the pupil's LXQt settings";
     wantedBy = [ "display-manager.service" ];
@@ -210,6 +223,16 @@ in
       for f in session lxqt panel power lxqt-powermanagement; do
         install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
       done
+      # Proper names for Chrome's web app launchers (menu, bar, desktop).
+      ${lib.concatMapStrings (a: ''
+        for f in /home/ninja/.local/share/applications/chrome-${a.id}-Default.desktop \
+                 /home/ninja/*/chrome-${a.id}-Default.desktop; do
+          if [ -f "$f" ]; then sed -i 's/^Name=.*/Name=${a.name}/' "$f"; fi
+        done
+      '') webApps}
+      # Zed: AI features and telemetry off.
+      install -d -o ninja -g users /home/ninja/.config/zed
+      install -m 644 -o ninja -g users /etc/cdj/zed-settings.json /home/ninja/.config/zed/settings.json
       # Windows key opens the menu (as on Lubuntu); LXQt only binds Alt+F1.
       # This file is filled by LXQt itself, so only add the key if missing.
       keys=/home/ninja/.config/lxqt/globalkeyshortcuts.conf
