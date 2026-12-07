@@ -83,6 +83,15 @@ mount -o umask=077 /dev/disk/by-label/BOOT /mnt/boot
 nixos-install --flake "${flake}#${host}-${model}" --no-root-passwd \
   --option experimental-features "nix-command flakes"
 
+# Update key (for cdj-update-all), if the CDJ list stick has it; never
+# stored in the repository.
+for key in /run/cdj-list/cdj-fleet-key; do
+  if [ -f "$key" ]; then
+    install -D -m 600 "$key" /mnt/var/lib/cdj/fleet_key
+    echo "Update key installed."
+  fi
+done
+
 echo "Done. Remove the USB stick and reboot."
 }
 

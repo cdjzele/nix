@@ -38,6 +38,7 @@
             ./modules/desktop.nix
             ./modules/chrome.nix
             ./modules/robotics.nix
+            ./modules/updates.nix
             {
               # The name must be fixed here: when it is left empty, the DHCP
               # server renames the laptop after login, and then no program
