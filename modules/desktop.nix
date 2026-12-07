@@ -93,11 +93,14 @@ let
   '') webApps);
 
   # Every program the pupil starts opens fullscreen, as if F11 was pressed
-  # (so F11 gives the normal window back): devilspie2 sees each new window
-  # and runs cdj-fullscreen, which presses F11 for programs that have it.
-  # (Making the window fullscreen through the window manager instead
-  # confuses the programs' own F11.) Programs without F11 (file manager,
-  # ...) are maximized.
+  # (so F11 gives the normal window back). Only Chrome can start fullscreen
+  # by itself (--start-fullscreen, chrome.nix); for the others nothing can
+  # make the very first window fullscreen. So devilspie2 sees each new
+  # window, maximizes it at once (the window manager does that before the
+  # program has drawn much), and runs cdj-fullscreen, which presses F11 as
+  # soon as the window has the keyboard. (Making the window fullscreen
+  # through the window manager instead confuses the programs' own F11.)
+  # Programs without F11 (file manager, ...) just stay maximized.
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";
     runtimeInputs = [ pkgs.xdotool pkgs.xorg.xprop pkgs.gnugrep pkgs.coreutils ];
@@ -105,23 +108,30 @@ let
       id=$1 class=''${2:-}
       case "$class" in
         google-chrome|crx_*|qterminal|dev.zed.Zed|turbowarp-desktop) ;;
-        *) sleep 0.5
-           xdotool windowstate --add MAXIMIZED_VERT --add MAXIMIZED_HORZ "$id" || true
-           exit 0 ;;
+        *) exit 0 ;;
       esac
       active() { xdotool getactivewindow 2>/dev/null || true; }
-      for _ in $(seq 10); do
-        sleep 0.5
+      full() { xprop -id "$id" _NET_WM_STATE 2>/dev/null | grep -q FULLSCREEN; }
+      # Wait (max. 5 s) until the window has the keyboard.
+      for _ in $(seq 50); do
         [ "$(active)" = "$id" ] && break
         xdotool windowactivate "$id" 2>/dev/null || true
+        sleep 0.1
       done
-      sleep 0.5
-      if xprop -id "$id" _NET_WM_STATE | grep -q FULLSCREEN; then exit 0; fi
-      if [ "$(active)" = "$id" ]; then xdotool key F11; fi
+      sleep 0.2   # let the program finish starting (Chrome may already be fullscreen)
+      for _ in 1 2; do
+        full && exit 0
+        [ "$(active)" = "$id" ] || exit 0
+        xdotool key F11
+        # A program that was still busy starting may react late: only
+        # press again if nothing happened after 1.5 s.
+        for _ in $(seq 15); do sleep 0.1; full && exit 0; done
+      done
     '';
   };
   devilspieRules = pkgs.writeTextDir "fullscreen.lua" ''
     if get_window_type() == "WINDOW_TYPE_NORMAL" then
+      maximize()
       local class = string.gsub(get_class_instance_name() or "", "[^%w%._-]", "")
       os.execute("${fullscreen}/bin/cdj-fullscreen " .. get_window_xid() .. " '" .. class .. "' &")
     end

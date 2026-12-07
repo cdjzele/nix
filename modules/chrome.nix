@@ -19,7 +19,9 @@ in
       # Web Bluetooth is only enabled on Linux with this flag
       # (chrome://flags/#enable-experimental-web-platform-features).
       # Shortcuts created by Chrome also launch through this wrapper.
-      commandLineArgs = "--enable-experimental-web-platform-features --no-default-browser-check";
+      # --start-fullscreen: as if F11 was pressed (F11 gives the normal
+      # window back); see the fullscreen part of desktop.nix.
+      commandLineArgs = "--enable-experimental-web-platform-features --no-default-browser-check --start-fullscreen";
     })
   ];
 

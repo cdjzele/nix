@@ -261,8 +261,10 @@ laptops, then copy the new private key to the stick and the laptops.
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
 - Every program the pupil starts opens fullscreen, as if F11 was pressed; F11
-  gives the normal window back. The file manager has no fullscreen mode and
-  opens maximized (`cdj-fullscreen` in `modules/desktop.nix`).
+  gives the normal window back. Chrome starts fullscreen by itself; other
+  programs open maximized and get F11 pressed a moment later (they have no
+  option to start fullscreen). The file manager has no fullscreen mode and
+  stays maximized (`cdj-fullscreen` in `modules/desktop.nix`).
 - Each laptop follows the configuration `cdj-zele-NN-<model>` (e.g.
   `cdj-zele-08-dell-latitude-5480`); the flake has one for every number 01–99
   and every model. To renumber a laptop, e.g. to 12:
