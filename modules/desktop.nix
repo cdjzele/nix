@@ -27,6 +27,16 @@ let
     "/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop"
     "${apps}/dev.zed.Zed.desktop"
   ];
+  # Desktop icons in one row under the logo, left to right (file names in
+  # ~/Bureaublad; the Chrome ones are created by Chrome).
+  desktopRow = map (a: "chrome-${a.id}-Default.desktop") [
+    (lib.elemAt webApps 4)  # ViKiD
+    (lib.elemAt webApps 0)  # SPIKE
+    (lib.elemAt webApps 1)  # MakeCode
+  ] ++ [ "TurboWarp.desktop" ] ++ map (a: "chrome-${a.id}-Default.desktop") [
+    (lib.elemAt webApps 2)  # Scratch
+    (lib.elemAt webApps 3)  # Delightex
+  ];
   quicklaunch = lib.concatStrings (lib.imap1
     (i: f: "apps\\${toString i}\\desktop=${f}\n") launchers)
     + "apps\\size=${toString (lib.length launchers)}";
@@ -215,6 +225,34 @@ in
     auto_update = false;
     theme = { mode = "dark"; light = "One Light"; dark = "One Dark"; };
   };
+  # Desktop (pcmanfm-qt): CoderDojo wallpaper (assets/wallpaper.png, made by
+  # scripts/make-wallpaper.py) and 64px icons. pcmanfm-qt snaps icons to a
+  # grid of 114x126 pixels that starts at the work area margins, so at boot
+  # the margins are chosen (from the screen size) such that a grid column
+  # and row fall exactly in the middle under the star; @LEFT@/@TOP@ are
+  # filled in by the boot service below.
+  environment.etc."cdj/pcmanfm-settings.conf".text = ''
+    [Desktop]
+    BgColor=#0069ff
+    DesktopIconSize=64
+    DesktopShortcuts=Home, Trash, Computer, Network
+    FgColor=#ffffff
+    Font="Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"
+    ShadowColor=#000000
+    Wallpaper=${../assets/wallpaper.png}
+    WallpaperMode=zoom
+    WorkAreaMargins=@LEFT@, @TOP@, 12, 12
+
+    [System]
+    Terminal=qterminal
+    SuCommand=lxqt-sudo %s
+
+    [Volume]
+    AutoRun=true
+    MountOnStartup=true
+    MountRemovable=true
+  '';
+
   systemd.services.cdj-ninja-lxqt = {
     description = "Reset the pupil's LXQt settings";
     wantedBy = [ "display-manager.service" ];
@@ -232,6 +270,34 @@ in
           if [ -f "$f" ]; then sed -i 's/^Name=.*/Name=${a.name}/' "$f"; fi
         done
       '') webApps}
+      # Desktop: wallpaper, and the app icons in a row centred under the
+      # star (order as arranged on the first laptop).
+      size=1920x1080
+      for i in $(seq 20); do   # wait (max. 10 s) for the graphics driver
+        m=$(cat /sys/class/drm/card*-eDP-*/modes /sys/class/drm/card*-LVDS-*/modes 2>/dev/null | head -1)
+        [ -n "$m" ] && { size=$m; break; }
+        sleep 0.5
+      done
+      W=''${size%x*} H=''${size#*x}
+      H=''${H%%[^0-9]*}
+      # The 1920x1080 wallpaper is zoomed to fill the screen (scale s/1000);
+      # its star ends at y=729. Icon row 20px below it (above the panel).
+      s=$(( W * 1000 / 1920 > H * 1000 / 1080 ? W * 1000 / 1920 : H * 1000 / 1080 ))
+      y=$(( H / 2 + (729 - 540) * s / 1000 + 20 ))
+      [ $(( y + 126 )) -gt $(( H - 44 )) ] && y=$(( H - 44 - 126 ))
+      left=$(( (W / 2) % 114 )); [ $left -lt 12 ] && left=$(( left + 114 ))
+      top=$(( y % 126 )); [ $top -lt 12 ] && top=$(( top + 126 ))
+      pcm=/home/ninja/.config/pcmanfm-qt/lxqt
+      install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
+      sed "s/@LEFT@/$left/; s/@TOP@/$top/" /etc/cdj/pcmanfm-settings.conf > $pcm/settings.conf
+      x=$(( W / 2 - 3 * 114 ))
+      : > $pcm/desktop-items-0.conf
+      for f in ${lib.concatMapStringsSep " " (n: lib.escapeShellArg n) desktopRow}; do
+        printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $x $y >> $pcm/desktop-items-0.conf
+        x=$(( x + 114 ))
+      done
+      chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
+
       # Zed: AI features and telemetry off.
       install -d -o ninja -g users /home/ninja/.config/zed
       install -m 644 -o ninja -g users /etc/cdj/zed-settings.json /home/ninja/.config/zed/settings.json
