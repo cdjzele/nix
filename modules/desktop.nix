@@ -19,24 +19,115 @@ let
     { id = "onhfehddncknibfjfiainpjlopimgabj"; name = "Delightex"; }
     { id = "opiniemdapoofafkdlicdfoeepffdncf"; name = "ViKiD"; }
   ];
-  chromeApp = id: "/home/ninja/.local/share/applications/chrome-${id}-Default.desktop";
-  launchers = [
-    "${apps}/google-chrome.desktop"
-    "${apps}/pcmanfm-qt.desktop"
-  ] ++ map (a: chromeApp a.id) webApps ++ [
-    "/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop"
-    "${apps}/dev.zed.Zed.desktop"
-  ];
-  # Desktop icons in one row under the logo, left to right (file names in
-  # ~/Bureaublad; the Chrome ones are created by Chrome).
-  desktopRow = map (a: "chrome-${a.id}-Default.desktop") [
+  webAppFile = a: "chrome-${a.id}-Default.desktop";
+
+  # Launchers for the web apps and TurboWarp, part of the system so they are
+  # there (with proper names and icons) from the very first start: Chrome
+  # only makes its own launchers when it installs the web apps at the first
+  # login, and Flathub installs TurboWarp a few minutes after the first
+  # start. Same file names as Chrome's and Flatpak's own launchers, so the
+  # menu shows each app once. Icons: assets/icons, copied from a laptop.
+  launcherFiles = pkgs.symlinkJoin {
+    name = "cdj-launchers";
+    paths = map (a: pkgs.writeTextDir "share/applications/${webAppFile a}" ''
+      [Desktop Entry]
+      Version=1.0
+      Type=Application
+      Terminal=false
+      Name=${a.name}
+      Exec=google-chrome-stable --profile-directory=Default --app-id=${a.id}
+      Icon=${../assets/icons + "/${a.id}.png"}
+      StartupWMClass=crx_${a.id}
+    '') webApps ++ [
+      (pkgs.writeTextDir "share/applications/org.turbowarp.TurboWarp.desktop" ''
+        [Desktop Entry]
+        Type=Application
+        Terminal=false
+        Name=TurboWarp
+        Comment=Scratch with a compiler, dark mode and addons
+        Exec=flatpak run org.turbowarp.TurboWarp %U
+        Icon=${../assets/icons/turbowarp.png}
+        StartupWMClass=turbowarp-desktop
+        MimeType=application/x.scratch.sb3;application/x.scratch.sb2;application/x.scratch.sb;
+        Categories=Development;
+      '')
+    ];
+  };
+  launchers = map (f: "${apps}/${f}") ([
+    "google-chrome.desktop"
+    "pcmanfm-qt.desktop"
+  ] ++ map webAppFile webApps ++ [
+    "org.turbowarp.TurboWarp.desktop"
+    "dev.zed.Zed.desktop"
+  ]);
+  # Desktop icons: under the computer/network/home/trash column, and in one
+  # row under the logo, left to right. Copied to the desktop folder at boot.
+  desktopColumn = [ "google-chrome.desktop" "qterminal.desktop" ];
+  desktopRow = map webAppFile [
     (lib.elemAt webApps 4)  # ViKiD
     (lib.elemAt webApps 0)  # SPIKE
     (lib.elemAt webApps 1)  # MakeCode
-  ] ++ [ "TurboWarp.desktop" ] ++ map (a: "chrome-${a.id}-Default.desktop") [
+  ] ++ [ "org.turbowarp.TurboWarp.desktop" ] ++ map webAppFile [
     (lib.elemAt webApps 2)  # Scratch
     (lib.elemAt webApps 3)  # Delightex
   ];
+
+  # Chrome (re)writes its own launchers (in ~/.local/share/applications and
+  # on the desktop) with the website's title as name, e.g.
+  # "scratch.mit.edu/projects/editor/". This puts our names back; it runs
+  # whenever those folders change (systemd path unit below).
+  webAppNames = pkgs.writeShellScript "cdj-webapp-names" (lib.concatMapStrings (a: ''
+    for f in /home/ninja/.local/share/applications/${webAppFile a} /home/ninja/*/${webAppFile a}; do
+      if [ -f "$f" ] && ! grep -qx 'Name=${a.name}' "$f"; then
+        sed -i 's/^Name=.*/Name=${a.name}/' "$f"
+      fi
+    done
+  '') webApps);
+
+  # Every program the pupil starts opens fullscreen, as if F11 was pressed
+  # (so F11 gives the normal window back): devilspie2 sees each new window
+  # and runs cdj-fullscreen, which presses F11 for programs that have it.
+  # (Making the window fullscreen through the window manager instead
+  # confuses the programs' own F11.) Programs without F11 (file manager,
+  # ...) are maximized.
+  fullscreen = pkgs.writeShellApplication {
+    name = "cdj-fullscreen";
+    runtimeInputs = [ pkgs.xdotool pkgs.xorg.xprop pkgs.gnugrep pkgs.coreutils ];
+    text = ''
+      id=$1 class=''${2:-}
+      case "$class" in
+        google-chrome|crx_*|qterminal|dev.zed.Zed|turbowarp-desktop) ;;
+        *) sleep 0.5
+           xdotool windowstate --add MAXIMIZED_VERT --add MAXIMIZED_HORZ "$id" || true
+           exit 0 ;;
+      esac
+      active() { xdotool getactivewindow 2>/dev/null || true; }
+      for _ in $(seq 10); do
+        sleep 0.5
+        [ "$(active)" = "$id" ] && break
+        xdotool windowactivate "$id" 2>/dev/null || true
+      done
+      sleep 0.5
+      if xprop -id "$id" _NET_WM_STATE | grep -q FULLSCREEN; then exit 0; fi
+      if [ "$(active)" = "$id" ]; then xdotool key F11; fi
+    '';
+  };
+  devilspieRules = pkgs.writeTextDir "fullscreen.lua" ''
+    if get_window_type() == "WINDOW_TYPE_NORMAL" then
+      local class = string.gsub(get_class_instance_name() or "", "[^%w%._-]", "")
+      os.execute("${fullscreen}/bin/cdj-fullscreen " .. get_window_xid() .. " '" .. class .. "' &")
+    end
+  '';
+  # At the pupil's login: mark the desktop launchers as trusted (else the
+  # file manager asks before starting them), then watch for new windows.
+  sessionStart = pkgs.writeShellScript "cdj-session-start" ''
+    [ "$USER" = ninja ] || exit 0
+    desk=$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)
+    for f in "$desk"/*.desktop; do
+      ${pkgs.glib.bin}/bin/gio set "$f" metadata::trust true || true
+    done
+    exec ${pkgs.devilspie2}/bin/devilspie2 --folder ${devilspieRules}
+  '';
   quicklaunch = lib.concatStrings (lib.imap1
     (i: f: "apps\\${toString i}\\desktop=${f}\n") launchers)
     + "apps\\size=${toString (lib.length launchers)}";
@@ -67,7 +158,14 @@ in
     papirus-icon-theme
     xfwm4
     zed-editor   # text/code editor (needs a Vulkan GPU driver)
+    launcherFiles
   ];
+  environment.etc."xdg/autostart/cdj-session.desktop".text = ''
+    [Desktop Entry]
+    Type=Application
+    Name=CoderDojo session
+    Exec=${sessionStart}
+  '';
 
   # Window manager: xfwm4 (from XFCE) instead of Openbox, because it has
   # themes with larger title bars and buttons. Its settings live in xfconf.
@@ -262,19 +360,23 @@ in
       for f in session lxqt panel power lxqt-powermanagement; do
         install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
       done
-      # Proper names for Chrome's web app launchers (menu, bar, desktop).
-      ${lib.concatMapStrings (a: ''
-        for f in /home/ninja/.local/share/applications/chrome-${a.id}-Default.desktop \
-                 /home/ninja/*/chrome-${a.id}-Default.desktop; do
-          if [ -f "$f" ]; then sed -i 's/^Name=.*/Name=${a.name}/' "$f"; fi
-        done
-      '') webApps}
-      # Desktop: wallpaper, and the app icons in a row centred under the
-      # star (order as arranged on the first laptop).
+      # Desktop folder (Dutch name; normally made at the first login).
+      as_ninja() { ${pkgs.util-linux}/bin/runuser -u ninja -- env HOME=/home/ninja LANG=nl_BE.UTF-8 "$@"; }
+      as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dirs-update
+      desk=$(as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)
+      # Desktop launchers (fresh copies, so names and icons are right).
+      for f in ${lib.concatMapStringsSep " " lib.escapeShellArg (desktopColumn ++ desktopRow)}; do
+        install -m 755 -o ninja -g users ${apps}/$f "$desk/$f"
+      done
+      rm -f "$desk/TurboWarp.desktop"   # older name
+      ${webAppNames}
+      # Desktop: wallpaper, the column and the row of app icons centred
+      # under the star (order as arranged on the first laptop).
       pcm=/home/ninja/.config/pcmanfm-qt/lxqt
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
       ${pkgs.bash}/bin/bash ${./desktop-layout.sh} /etc/cdj/pcmanfm-settings.conf $pcm \
-        ${lib.concatMapStringsSep " " (n: lib.escapeShellArg n) desktopRow}
+        ${lib.concatMapStringsSep " " lib.escapeShellArg desktopColumn} -- \
+        ${lib.concatMapStringsSep " " lib.escapeShellArg desktopRow}
       chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
 
       # Zed: AI features and telemetry off.
@@ -303,14 +405,17 @@ in
     config.common.default = "*";
   };
 
-  # Put a TurboWarp icon on every user's desktop. The Chrome web app icons
-  # are created by Chrome itself (see chrome.nix).
-  system.userActivationScripts.turbowarpDesktopIcon.text = ''
-    src=/var/lib/flatpak/exports/share/applications/org.turbowarp.TurboWarp.desktop
-    if [ -e "$src" ]; then
-      desk="$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)"
-      mkdir -p "$desk"
-      install -m 755 "$src" "$desk/TurboWarp.desktop"
-    fi
-  '';
+  systemd.paths.cdj-webapp-names = {
+    wantedBy = [ "multi-user.target" ];
+    pathConfig.PathChanged = [
+      "/home/ninja/.local/share/applications"
+      "/home/ninja/Bureaublad"
+      "/home/ninja/Desktop"
+    ];
+  };
+  systemd.services.cdj-webapp-names = {
+    description = "Proper names for Chrome's web app launchers";
+    serviceConfig.Type = "oneshot";
+    script = "${webAppNames}";
+  };
 }

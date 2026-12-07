@@ -1,7 +1,8 @@
 # Writes the pupil's desktop settings (pcmanfm-qt): the template settings
-# file with @LEFT@/@TOP@/@BOTTOM@/@CELLX@ filled in, and the positions of the app
-# icons, in one row centred under the CoderDojo star.
-#   desktop-layout.sh <template> <output dir> <desktop file>...
+# file with @LEFT@/@TOP@/@BOTTOM@/@CELLX@ filled in, and the positions of the
+# icons: some under the computer/network/home/trash column at the left, the
+# apps in one row centred under the CoderDojo star.
+#   desktop-layout.sh <template> <output dir> <column files> -- <row files>
 # (run at every start by the cdj-ninja-lxqt service, see desktop.nix)
 #
 # pcmanfm-qt snaps icons to a grid that starts at the work area margins
@@ -13,6 +14,9 @@
 #  - the row is halfway between the bottom of the star and the panel.
 template=$1 out=$2
 shift 2
+column=()
+while [ $# -gt 0 ] && [ "$1" != -- ]; do column+=("$1"); shift; done
+shift
 n=$#
 
 size=1920x1080
@@ -86,6 +90,14 @@ sed "s/@LEFT@/$left/; s/@TOP@/$top/; s/@BOTTOM@/$bottom/; s/@CELLX@/$mx/" "$temp
 x=$(( left + col * cell + 2 ))
 y=$(( rowtop + 2 ))
 : > "$out/desktop-items-0.conf"
+# The column: below the 4 icons pcmanfm-qt puts there itself (continues in
+# the next column on low screens).
+rows=$(( (H - panel - bottom - top) / rowh ))
+i=4
+for f in "${column[@]}"; do
+  printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $(( left + i / rows * cell + 2 )) $(( top + i % rows * rowh + 2 )) >> "$out/desktop-items-0.conf"
+  i=$(( i + 1 ))
+done
 for f in "$@"; do
   printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $x $y >> "$out/desktop-items-0.conf"
   x=$(( x + step * cell ))
