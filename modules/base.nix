@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 {
   # Language, keyboard, time zone (as on the Lubuntu reference laptop).
   time.timeZone = "Europe/Brussels";
@@ -30,12 +30,24 @@
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];
     auto-optimise-store = true;
+    # Safety net during an update: when less than 5 GiB is free, Nix
+    # deletes unused files from the store until 10 GiB is free.
+    min-free = 5 * 1024 * 1024 * 1024;
+    max-free = 10 * 1024 * 1024 * 1024;
   };
+  # Old system versions: keep at most the last 5 (the same 5 as in the boot
+  # menu, see boot.nix), and none older than 14 days (the running one is
+  # always kept). Then the files only those versions used are deleted.
+  # Weekly, or at the next start if the laptop was off at that moment.
   nix.gc = {
     automatic = true;
     dates = "weekly";
+    persistent = true;
     options = "--delete-older-than 14d";
   };
+  systemd.services.nix-gc.preStart = ''
+    ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +5
+  '';
 
   # No automatic updates: laptops are only updated when the admin runs
   # scripts/update-laptops.sh, so nothing changes during a lesson.
