@@ -227,9 +227,9 @@ in
   };
   # Desktop (pcmanfm-qt): CoderDojo wallpaper (assets/wallpaper.png, made by
   # scripts/make-wallpaper.py) and 64px icons. pcmanfm-qt snaps icons to a
-  # grid of 114x126 pixels that starts at the work area margins, so at boot
-  # the margins are chosen (from the screen size) such that a grid column
-  # and row fall exactly in the middle under the star; @LEFT@/@TOP@ are
+  # grid (114px wide, about 126px high) that starts at the work area margins,
+  # so at boot the margins are chosen (from the screen size) such that a
+  # grid column and row fall exactly in the middle under the star; @LEFT@/@TOP@ are
   # filled in by the boot service below.
   environment.etc."cdj/pcmanfm-settings.conf".text = ''
     [Desktop]
@@ -284,13 +284,27 @@ in
       # its star ends at y=729. Icon row 20px below it (above the panel).
       s=$(( W * 1000 / 1920 > H * 1000 / 1080 ? W * 1000 / 1920 : H * 1000 / 1080 ))
       y=$(( H / 2 + (729 - 540) * s / 1000 + 20 ))
-      [ $(( y + 126 )) -gt $(( H - 44 )) ] && y=$(( H - 44 - 126 ))
-      left=$(( (W / 2) % 114 )); [ $left -lt 12 ] && left=$(( left + 114 ))
-      top=$(( y % 126 )); [ $top -lt 12 ] && top=$(( top + 126 ))
+      left=$(( (W / 2) % 114 )); if [ $left -lt 12 ]; then left=$(( left + 114 )); fi
+      # Row height: pcmanfm-qt starts from 120px and spreads the space left
+      # at the bottom over the rows (DesktopWindow::updateItemDelegate), so
+      # it depends on the top margin. Try top margins and take the one with
+      # a row starting closest to y (above y counts double), that still fits
+      # above the panel.
+      best=999 top=12 rowh=126 rowtop=$y
+      for t in $(seq 12 220); do
+        a=$(( H - 44 - t - 12 )); n=$(( a / 120 ))
+        c=$(( 120 + 2 * ((a % 120) / n / 2) ))
+        for rt in $(( t + (y - t) / c * c )) $(( t + (y - t) / c * c + c )); do
+          d=$(( rt - y )); if [ $d -lt 0 ]; then d=$(( -2 * d )); fi
+          if [ $(( rt + c )) -gt $(( H - 44 - 12 )) ]; then continue; fi
+          if [ $d -lt $best ]; then best=$d top=$t rowh=$c rowtop=$rt; fi
+        done
+      done
+      y=$(( rowtop + rowh / 2 ))   # middle of that row (positions snap)
       pcm=/home/ninja/.config/pcmanfm-qt/lxqt
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
       sed "s/@LEFT@/$left/; s/@TOP@/$top/" /etc/cdj/pcmanfm-settings.conf > $pcm/settings.conf
-      x=$(( W / 2 - 3 * 114 ))
+      x=$(( W / 2 - 3 * 114 + 57 ))   # middle of the cells (positions snap)
       : > $pcm/desktop-items-0.conf
       for f in ${lib.concatMapStringsSep " " (n: lib.escapeShellArg n) desktopRow}; do
         printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $x $y >> $pcm/desktop-items-0.conf
