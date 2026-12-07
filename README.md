@@ -19,7 +19,7 @@ All laptops boot with **UEFI**.
 
 | What | How |
 |---|---|
-| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu; CoderDojo wallpaper with the app icons in a row under the logo — `scripts/make-wallpaper.py`), auto-login as `ninja`, no screen lock, screen off after 5 minutes idle, Dutch (BE), Belgian keyboard |
+| Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu; CoderDojo wallpaper with Chrome and the terminal in the left column and the app icons in a row under the logo — `scripts/make-wallpaper.py`), auto-login as `ninja`, no screen lock, screen off after 5 minutes idle, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex, ViKiD — force-installed by Chrome policy, with desktop icons (renamed to short names at every boot) |
 | Zed | Text/code editor (nixpkgs `zed-editor`; needs a Vulkan graphics driver); AI features and telemetry off |
@@ -188,9 +188,9 @@ laptops are Belgian AZERTY already.)
 ## Checking a freshly installed laptop
 
 1. It logs in automatically as `ninja`.
-2. Open Chrome once: SPIKE, MakeCode, Scratch, Delightex and ViKiD appear on the desktop
-   (their buttons in the bottom bar appear after the next restart).
-   TurboWarp appears after the first login (Flathub download in the background).
+2. All app icons are on the desktop and in the bottom bar from the first start.
+   The web apps work once Chrome has installed them (a minute after the first
+   login); TurboWarp once Flathub has downloaded it (a few minutes).
 3. LEGO hub over USB: connect in the SPIKE app (let a firmware update finish if asked).
 4. micro:bit over USB: *Connect device* in MakeCode, then *Download*.
 5. Bluetooth (HP: plug in the ASUS dongle first): connect the SPIKE hub
@@ -260,7 +260,9 @@ laptops, then copy the new private key to the stick and the laptops.
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
-- TurboWarp's desktop icon is copied on login (so it appears from the second login on); the file manager may ask once whether to run the launcher.
+- Every program the pupil starts opens fullscreen, as if F11 was pressed; F11
+  gives the normal window back. The file manager has no fullscreen mode and
+  opens maximized (`cdj-fullscreen` in `modules/desktop.nix`).
 - Each laptop follows the configuration `cdj-zele-NN-<model>` (e.g.
   `cdj-zele-08-dell-latitude-5480`); the flake has one for every number 01–99
   and every model. To renumber a laptop, e.g. to 12:
