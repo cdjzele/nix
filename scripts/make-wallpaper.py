@@ -10,7 +10,7 @@ from PIL import Image
 
 W, H = 1920, 1080
 BLUE = (0, 105, 255)          # the logo's background, #0069ff
-STAR_TOP = 128                # star top edge on the wallpaper
+STAR_TOP = 104                # star top edge on the wallpaper
 SCALE = 0.46                  # 2000x2000 logo -> 920x920
 SRC_STAR_TOP = 310            # star bounding box in the logo image
 SRC_CENTER_X = 1000

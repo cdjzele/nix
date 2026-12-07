@@ -281,21 +281,23 @@ in
       W=''${size%x*} H=''${size#*x}
       H=''${H%%[^0-9]*}
       # The 1920x1080 wallpaper is zoomed to fill the screen (scale s/1000);
-      # its star ends at y=762. Icon row 40px below it (above the panel).
+      # its star ends at y=738. Icon row 40px below it (above the panel).
       s=$(( W * 1000 / 1920 > H * 1000 / 1080 ? W * 1000 / 1920 : H * 1000 / 1080 ))
-      y=$(( H / 2 + (762 - 540) * s / 1000 + 40 ))
+      y=$(( H / 2 + (738 - 540) * s / 1000 + 40 ))
       # Icons in every second column (228px apart), so the middle of the
       # screen must be the middle of a column.
       left=$(( (W / 2 - 57) % 114 )); if [ $left -lt 12 ]; then left=$(( left + 114 )); fi
-      # Row height: pcmanfm-qt starts from 120px and spreads the space left
-      # at the bottom over the rows (DesktopWindow::updateItemDelegate), so
-      # it depends on the top margin. Try top margins and take the one with
-      # a row starting closest to y (above y counts double), that still fits
-      # above the panel.
-      best=999 top=12 rowh=126 rowtop=$y
+      # Row height: pcmanfm-qt starts from 136px; it shrinks the rows when
+      # that makes room for one more row, otherwise it spreads the space left
+      # at the bottom over the rows (DesktopWindow::updateItemDelegate;
+      # checked against 6 measurements on the Dell). So it depends on the
+      # top margin: try margins and take the one with a row starting closest
+      # to y (above y counts double) that still fits above the panel.
+      best=999 top=12 rowh=136 rowtop=$y
       for t in $(seq 12 220); do
-        a=$(( H - 44 - t - 12 )); n=$(( a / 120 ))
-        c=$(( 120 + 2 * ((a % 120) / n / 2) ))
+        a=$(( H - 44 - t - 12 )); n=$(( a / 136 )); g=$(( a % 136 ))
+        sub=$(( (136 - g + 2 * n + 1) / (2 * n + 2) ))
+        if [ $sub -le 6 ]; then c=$(( 136 - 2 * sub )); else c=$(( 136 + 2 * (g / n / 2) )); fi
         for rt in $(( t + (y - t) / c * c )) $(( t + (y - t) / c * c + c )); do
           d=$(( rt - y )); if [ $d -lt 0 ]; then d=$(( -2 * d )); fi
           if [ $(( rt + c )) -gt $(( H - 44 - 12 )) ]; then continue; fi
