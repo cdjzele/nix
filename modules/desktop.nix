@@ -61,27 +61,35 @@ let
     "dev.zed.Zed.desktop"
   ]);
   # Desktop icons: under the computer/network/home/trash column, and in one
-  # row under the logo, left to right. Copied to the desktop folder at boot.
-  desktopColumn = [ "google-chrome.desktop" "qterminal.desktop" ];
-  desktopRow = map webAppFile [
-    (lib.elemAt webApps 4)  # ViKiD
-    (lib.elemAt webApps 0)  # SPIKE
-    (lib.elemAt webApps 1)  # MakeCode
-  ] ++ [ "org.turbowarp.TurboWarp.desktop" ] ++ map webAppFile [
-    (lib.elemAt webApps 2)  # Scratch
-    (lib.elemAt webApps 3)  # Delightex
+  # row under the logo, left to right. Copied to the desktop folder at boot,
+  # as <desktop file name> = <launcher in ${apps}>. The web apps get their
+  # own file names there: Chrome rewrites files named like its own
+  # launchers when it starts (long name again, icon moved).
+  desktopColumn = [
+    { file = "google-chrome.desktop"; from = "google-chrome.desktop"; }
+    { file = "qterminal.desktop"; from = "qterminal.desktop"; }
   ];
+  webAppIcon = i: let a = lib.elemAt webApps i; in
+    { file = "cdj-${lib.toLower a.name}.desktop"; from = webAppFile a; };
+  desktopRow = [
+    (webAppIcon 4)  # ViKiD
+    (webAppIcon 0)  # SPIKE
+    (webAppIcon 1)  # MakeCode
+    { file = "org.turbowarp.TurboWarp.desktop"; from = "org.turbowarp.TurboWarp.desktop"; }
+    (webAppIcon 2)  # Scratch
+    (webAppIcon 3)  # Delightex
+  ];
+  fileNames = l: lib.concatMapStringsSep " " (i: lib.escapeShellArg i.file) l;
 
-  # Chrome (re)writes its own launchers (in ~/.local/share/applications and
-  # on the desktop) with the website's title as name, e.g.
+  # Chrome (re)writes its own menu launchers (~/.local/share/applications)
+  # with the website's title as name, e.g.
   # "scratch.mit.edu/projects/editor/". This puts our names back; it runs
-  # whenever those folders change (systemd path unit below).
+  # whenever that folder changes (systemd path unit below).
   webAppNames = pkgs.writeShellScript "cdj-webapp-names" (lib.concatMapStrings (a: ''
-    for f in /home/ninja/.local/share/applications/${webAppFile a} /home/ninja/*/${webAppFile a}; do
-      if [ -f "$f" ] && ! grep -qx 'Name=${a.name}' "$f"; then
-        sed -i 's/^Name=.*/Name=${a.name}/' "$f"
-      fi
-    done
+    f=/home/ninja/.local/share/applications/${webAppFile a}
+    if [ -f "$f" ] && ! grep -qx 'Name=${a.name}' "$f"; then
+      sed -i 's/^Name=.*/Name=${a.name}/' "$f"
+    fi
   '') webApps);
 
   # Every program the pupil starts opens fullscreen, as if F11 was pressed
@@ -365,18 +373,18 @@ in
       as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dirs-update
       desk=$(as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)
       # Desktop launchers (fresh copies, so names and icons are right).
-      for f in ${lib.concatMapStringsSep " " lib.escapeShellArg (desktopColumn ++ desktopRow)}; do
-        install -m 755 -o ninja -g users ${apps}/$f "$desk/$f"
-      done
-      rm -f "$desk/TurboWarp.desktop"   # older name
+      ${lib.concatMapStrings (i: ''
+        install -m 755 -o ninja -g users ${apps}/${i.from} "$desk/${i.file}"
+      '') (desktopColumn ++ desktopRow)}
+      # Older names (Chrome's own desktop shortcuts, older TurboWarp icon).
+      rm -f "$desk"/chrome-*-Default.desktop "$desk/TurboWarp.desktop"
       ${webAppNames}
       # Desktop: wallpaper, the column and the row of app icons centred
       # under the star (order as arranged on the first laptop).
       pcm=/home/ninja/.config/pcmanfm-qt/lxqt
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
       ${pkgs.bash}/bin/bash ${./desktop-layout.sh} /etc/cdj/pcmanfm-settings.conf $pcm \
-        ${lib.concatMapStringsSep " " lib.escapeShellArg desktopColumn} -- \
-        ${lib.concatMapStringsSep " " lib.escapeShellArg desktopRow}
+        ${fileNames desktopColumn} -- ${fileNames desktopRow}
       chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
 
       # Zed: AI features and telemetry off.
@@ -407,11 +415,7 @@ in
 
   systemd.paths.cdj-webapp-names = {
     wantedBy = [ "multi-user.target" ];
-    pathConfig.PathChanged = [
-      "/home/ninja/.local/share/applications"
-      "/home/ninja/Bureaublad"
-      "/home/ninja/Desktop"
-    ];
+    pathConfig.PathChanged = [ "/home/ninja/.local/share/applications" ];
   };
   systemd.services.cdj-webapp-names = {
     description = "Proper names for Chrome's web app launchers";

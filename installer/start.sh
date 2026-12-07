@@ -112,12 +112,9 @@ while true; do
   break
 done
 
-# --- 4. Install ----------------------------------------------------------------
-if ! bash /tmp/install.sh "$nr"; then
-  say "Installation stopped (see above). To try again: sudo cdj-install"
-  exit 1
-fi
-
+# Save the number in the list right away (not after the installation), so a
+# laptop installed at the same time with the same stick gets the next one.
+# If the installation fails, this laptop simply gets the same number again.
 if [ -n "$list" ]; then
   model=$(tr ' ' '_' <<<"$product")
   awk -v s="$serial" -v n="$nr" '!($2 == s && s != "unknown") && $1 != n' "$list" >"$list.new"
@@ -126,6 +123,12 @@ if [ -n "$list" ]; then
   rm "$list.new"
   sync
   echo "Saved in the laptop list: cdj-zele-$nr"
+fi
+
+# --- 4. Install ----------------------------------------------------------------
+if ! bash /tmp/install.sh "$nr"; then
+  say "Installation stopped (see above). To try again: sudo cdj-install"
+  exit 1
 fi
 
 say "Done: cdj-zele-$nr. Remove the USB stick(s), then press Enter to restart."

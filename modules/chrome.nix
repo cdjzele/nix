@@ -8,7 +8,9 @@ let
   webApp = url: {
     inherit url;
     default_launch_container = "window";
-    create_desktop_shortcut = true;
+    # No desktop shortcuts from Chrome: the desktop gets our own icons
+    # (desktop.nix); Chrome would rewrite its shortcuts at every start.
+    create_desktop_shortcut = false;
   };
 in
 {
