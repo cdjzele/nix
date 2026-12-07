@@ -225,7 +225,8 @@ scripts/update-laptops.sh --reboot     # prepare, then restart them
   `flake update` instead of `flake lock`.
 - By hand on one laptop (as admin):
   `sudo nixos-rebuild boot --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
-- Something broke? Pick an older generation in the boot menu (shown at start).
+- Something broke? Pick an older generation in the boot menu (shown at start;
+  the last 3 are kept, see `modules/base.nix`).
 
 ### From any laptop: `cdj-update-all`
 

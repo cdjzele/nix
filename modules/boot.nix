@@ -7,7 +7,7 @@
 
   boot.loader.systemd-boot = {
     enable = true;
-    configurationLimit = 5;     # keep a few rollback entries in the boot menu
+    configurationLimit = 3;     # keep a few rollback entries in the boot menu
   };
   boot.loader.efi.canTouchEfiVariables = true;
 

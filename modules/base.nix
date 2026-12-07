@@ -35,7 +35,7 @@
     min-free = 5 * 1024 * 1024 * 1024;
     max-free = 10 * 1024 * 1024 * 1024;
   };
-  # Old system versions: keep at most the last 5 (the same 5 as in the boot
+  # Old system versions: keep at most the last 3 (the same 3 as in the boot
   # menu, see boot.nix), and none older than 14 days (the running one is
   # always kept). Then the files only those versions used are deleted.
   # Weekly, or at the next start if the laptop was off at that moment.
@@ -46,7 +46,7 @@
     options = "--delete-older-than 14d";
   };
   systemd.services.nix-gc.preStart = ''
-    ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +5
+    ${config.nix.package}/bin/nix-env -p /nix/var/nix/profiles/system --delete-generations +3
   '';
 
   # No automatic updates: laptops are only updated when the admin runs
