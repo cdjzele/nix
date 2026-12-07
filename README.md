@@ -227,6 +227,36 @@ scripts/update-laptops.sh --reboot     # prepare, then restart them
   `sudo nixos-rebuild boot --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
 - Something broke? Pick an older generation in the boot menu (shown at start).
 
+### From any laptop: `cdj-update-all`
+
+The same, without a PC: open a terminal on any laptop (Ctrl+Alt+T) and type
+
+```
+cdj-update-all --status     # which version each laptop runs
+cdj-update-all              # prepare the newest version on all laptops
+cdj-update-all --reboot     # update, then restart all laptops (this one last)
+cdj-update-all --switch     # apply right away (nobody working on them!)
+cdj-update-all 3 5 8-11     # only some laptops
+```
+
+It asks for the **admin password** (also from the pupil account). Finding the
+laptops takes about 20 seconds; laptops that are off are skipped.
+
+It reaches the other laptops with the **update key**: an SSH key whose public
+half is in `modules/updates.nix` and that can do nothing but run
+`cdj-self-update` (show the version, prepare/apply a GitHub commit, restart).
+Its private half must never be in this repository (it is public). It lives:
+
+- on each laptop in `/var/lib/cdj/fleet_key` (readable by root only);
+- on the **CDJ list stick** as `cdj-fleet-key`: the installer copies it onto
+  every laptop it installs. A laptop installed without it can still be
+  updated by the others, but cannot start `cdj-update-all` itself (copy the
+  key there by hand: `sudo install -D -m 600 cdj-fleet-key /var/lib/cdj/fleet_key`).
+
+New key (e.g. if the stick is lost): `ssh-keygen -t ed25519 -N "" -C cdj-fleet
+-f cdj-fleet-key`, put the `.pub` line in `modules/updates.nix`, update all
+laptops, then copy the new private key to the stick and the laptops.
+
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.

@@ -13,8 +13,9 @@ if [ "$(id -u)" != 0 ]; then
   if id -nG | grep -qw wheel; then
     exec sudo "$0" "$@"
   fi
+  # Not an admin (e.g. the pupil account): run0 asks for the admin password.
   echo "Updating needs the administrator password."
-  exec pkexec "$0" "$@"
+  exec run0 "$0" "$@"
 fi
 
 mode=boot
@@ -47,8 +48,8 @@ if [ "$mode" != status ]; then
   echo "Newest version on GitHub: ${rev:0:7}"
 fi
 case "$mode" in
-  status) echo "Looking for laptops..." ;;
-  boot)   echo "Preparing the update; laptops switch at their next start..." ;;
+  status) echo "Looking for laptops (takes about 20 seconds)..." ;;
+  boot)   echo "Preparing the update; laptops switch at their next start (this takes a few minutes)..." ;;
   switch) echo "Applying the update NOW..." ;;
   reboot) echo "Updating, then restarting the laptops..." ;;
 esac
