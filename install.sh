@@ -50,9 +50,14 @@ host=$(printf "cdj-zele-%02d" "$((10#$nr))")
 if [ -n "${2:-}" ]; then
   disk="$2"
 else
-  mapfile -t disks < <(lsblk -dpno NAME,RM,TYPE | awk '$2==0 && $3=="disk" {print $1}')
+  # Internal disks only: not over USB (some USB sticks claim to be not
+  # removable, so RM alone is not enough), no virtual disks (zram, loop).
+  mapfile -t disks < <(lsblk -dpnr -o NAME,TYPE,RM,TRAN \
+    | awk '$2 == "disk" && $3 == 0 && $4 != "usb" && $1 !~ /zram|loop/ { print $1 }')
   if [ "${#disks[@]}" -ne 1 ]; then
-    echo "Found ${#disks[@]} internal disks (${disks[*]:-none}); pass one as 2nd argument."
+    echo "Found ${#disks[@]} internal disks (${disks[*]:-none}); cannot choose."
+    lsblk -dpo NAME,SIZE,TYPE,TRAN,RM,MODEL
+    echo "Run again with the disk to erase as 2nd argument, e.g.: sudo bash install.sh $nr /dev/nvme0n1"
     exit 1
   fi
   disk="${disks[0]}"
