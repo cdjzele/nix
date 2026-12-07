@@ -281,10 +281,12 @@ in
       W=''${size%x*} H=''${size#*x}
       H=''${H%%[^0-9]*}
       # The 1920x1080 wallpaper is zoomed to fill the screen (scale s/1000);
-      # its star ends at y=729. Icon row 20px below it (above the panel).
+      # its star ends at y=762. Icon row 40px below it (above the panel).
       s=$(( W * 1000 / 1920 > H * 1000 / 1080 ? W * 1000 / 1920 : H * 1000 / 1080 ))
-      y=$(( H / 2 + (729 - 540) * s / 1000 + 20 ))
-      left=$(( (W / 2) % 114 )); if [ $left -lt 12 ]; then left=$(( left + 114 )); fi
+      y=$(( H / 2 + (762 - 540) * s / 1000 + 40 ))
+      # Icons in every second column (228px apart), so the middle of the
+      # screen must be the middle of a column.
+      left=$(( (W / 2 - 57) % 114 )); if [ $left -lt 12 ]; then left=$(( left + 114 )); fi
       # Row height: pcmanfm-qt starts from 120px and spreads the space left
       # at the bottom over the rows (DesktopWindow::updateItemDelegate), so
       # it depends on the top margin. Try top margins and take the one with
@@ -304,11 +306,11 @@ in
       pcm=/home/ninja/.config/pcmanfm-qt/lxqt
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
       sed "s/@LEFT@/$left/; s/@TOP@/$top/" /etc/cdj/pcmanfm-settings.conf > $pcm/settings.conf
-      x=$(( W / 2 - 3 * 114 + 57 ))   # middle of the cells (positions snap)
+      x=$(( W / 2 - 5 * 114 ))   # middle of the cells (positions snap)
       : > $pcm/desktop-items-0.conf
       for f in ${lib.concatMapStringsSep " " (n: lib.escapeShellArg n) desktopRow}; do
         printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $x $y >> $pcm/desktop-items-0.conf
-        x=$(( x + 114 ))
+        x=$(( x + 228 ))
       done
       chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
 
