@@ -10,6 +10,25 @@
   # NetworkManager turns ModemManager on by default; it probes serial ports
   # and disturbs the LEGO hub and micro:bit.
   networking.modemmanager.enable = false;
+  # Cable: as usual (address from the router), but without a router (a
+  # plain switch, e.g. at the library) the laptops pick an address
+  # themselves (169.254.x.x, as Windows does). Then they reach each other
+  # (and a PC) over the cable for updates, while the internet keeps going
+  # through the Wi-Fi: no router means no gateway on the cable. Useful when
+  # the Wi-Fi does not let devices reach each other (guest networks).
+  # Preferred over NetworkManager's own "Wired connection 1".
+  networking.networkmanager.ensureProfiles.profiles.cdj-wired = {
+    connection = {
+      id = "cdj-wired";
+      type = "ethernet";
+      autoconnect-priority = "10";
+    };
+    ipv4 = {
+      method = "auto";
+      link-local = "fallback";
+    };
+    ipv6.method = "auto";
+  };
 
   services.printing.enable = true;
 
