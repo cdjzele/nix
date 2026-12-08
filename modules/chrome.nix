@@ -58,13 +58,7 @@ in
     PrivacySandboxSiteEnabledAdsEnabled = false;
     PrivacySandboxAdMeasurementEnabled = false;
 
-    WebAppInstallForceList = map webApp [
-      "https://spike.legoeducation.com/"
-      "https://makecode.microbit.org/"
-      "https://scratch.mit.edu/projects/editor/"
-      "https://edu.delightex.com/"
-      "https://vikid.be/"
-    ];
+    WebAppInstallForceList = map (a: webApp a.url) (import ./web-apps.nix);
 
     # Skip the "allow this site to use the device" prompts for known hardware.
     WebUsbAllowDevicesForUrls = [

@@ -10,13 +10,20 @@ let
   # The web apps force-installed by Chrome (chrome.nix), with the names shown
   # under their icons (Chrome takes the website's name, e.g.
   # "scratch.mit.edu/projects/editor/").
-  webApps = [
-    { id = "hoiikmppipjhjfaalhmpnmhffgbgpcnf"; name = "SPIKE"; }
-    { id = "mcmafngehdlkdbalhhjdclldacchajan"; name = "MakeCode"; }
-    { id = "acinfnmkbgebpkcmdajillkigindgodg"; name = "Scratch"; }
-    { id = "onhfehddncknibfjfiainpjlopimgabj"; name = "Delightex"; }
-    { id = "opiniemdapoofafkdlicdfoeepffdncf"; name = "ViKiD"; }
-  ];
+  webApps = import ./web-apps.nix;
+
+  # Opens a web app. Chrome installs the web apps itself, one by one, but
+  # only while it runs (the first time after installing a laptop); asked to
+  # open an app that is not installed yet, it shows nothing. Then this opens
+  # the website in an app window instead, and Chrome finishes the
+  # installations in the background meanwhile.
+  webAppLauncher = pkgs.writeShellScript "cdj-webapp" ''
+    id=$1 url=$2
+    if [ -d "$HOME/.config/google-chrome/Default/Web Applications/Manifest Resources/$id" ]; then
+      exec google-chrome-stable --profile-directory=Default --app-id="$id"
+    fi
+    exec google-chrome-stable --profile-directory=Default --app="$url"
+  '';
   webAppFile = a: "chrome-${a.id}-Default.desktop";
 
   # More websites, only in the menu and the bottom bar (not on the desktop).
@@ -51,7 +58,7 @@ let
       Type=Application
       Terminal=false
       Name=${a.name}
-      Exec=google-chrome-stable --profile-directory=Default --app-id=${a.id}
+      Exec=${webAppLauncher} ${a.id} ${a.url}
       Icon=${../assets/icons + "/${a.id}.png"}
       StartupWMClass=crx_${a.id}
     '') webApps ++ map (a: pkgs.writeTextDir "share/applications/${siteAppFile a}" ''
@@ -128,7 +135,7 @@ let
   # fullscreen through the window manager instead confuses Chrome's F11.)
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";
-    runtimeInputs = [ pkgs.xdotool pkgs.xorg.xprop pkgs.gnugrep pkgs.coreutils ];
+    runtimeInputs = [ pkgs.xdotool pkgs.xprop pkgs.gnugrep pkgs.coreutils ];
     text = ''
       id=$1 class=''${2:-}
       case "$class" in
