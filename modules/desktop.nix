@@ -4,10 +4,8 @@ let
   # Mark a config file as the user's own (LXQt writes this marker itself).
   userFile = builtins.replaceStrings [ "[General]\n" ] [ "[General]\n__userfile__=true\n" ];
 
-  # Buttons in the bottom bar. Chrome creates the web apps' launchers itself,
-  # in the pupil's home (ids: see ~/.local/share/applications on a laptop).
-  # A button whose file does not exist yet (before Chrome's first start) is
-  # simply not shown.
+  # Buttons in the bottom bar and desktop icons: launchers from the system
+  # (launcherFiles below), so they are there from the first start.
   apps = "/run/current-system/sw/share/applications";
   # The web apps force-installed by Chrome (chrome.nix), with the names shown
   # under their icons (Chrome takes the website's name, e.g.
@@ -20,6 +18,26 @@ let
     { id = "opiniemdapoofafkdlicdfoeepffdncf"; name = "ViKiD"; }
   ];
   webAppFile = a: "chrome-${a.id}-Default.desktop";
+
+  # More websites, only in the menu and the bottom bar (not on the desktop).
+  # Not installed by Chrome but opened in an app window (--app), with our
+  # own launcher: Chrome's app ids for these cannot be predicted here.
+  # Chrome names such windows after the address (WM_CLASS, used by the bar
+  # to group them): host + path with "/" as "_".
+  siteApps = [
+    { key = "snap"; name = "Snap!"; url = "https://snap.berkeley.edu/snap/snap.html";
+      comment = "Blocks programming, like Scratch but further"; }
+    { key = "makecode-arcade"; name = "MakeCode Arcade"; url = "https://arcade.makecode.com/";
+      comment = "Make retro games with blocks, JavaScript or Python"; }
+    { key = "microblocks"; name = "MicroBlocks"; url = "https://microblocks.fun/run/microblocks.html";
+      comment = "Live blocks programming for the micro:bit"; }
+    { key = "tinkercad"; name = "Tinkercad"; url = "https://www.tinkercad.com/";
+      comment = "3D design, circuits and code blocks"; }
+  ];
+  siteAppFile = a: "cdj-${a.key}.desktop";
+  wmClass = url: let rest = lib.removePrefix "https://" url; in
+    builtins.replaceStrings [ "/" ] [ "_" ]
+      (lib.head (lib.splitString "/" rest) + "_/" + lib.concatStringsSep "/" (lib.tail (lib.splitString "/" rest)));
 
   # Launchers for the web apps and TurboWarp, part of the system so they are
   # there (with proper names and icons) from the very first start: Chrome
@@ -38,7 +56,18 @@ let
       Exec=google-chrome-stable --profile-directory=Default --app-id=${a.id}
       Icon=${../assets/icons + "/${a.id}.png"}
       StartupWMClass=crx_${a.id}
-    '') webApps ++ [
+    '') webApps ++ map (a: pkgs.writeTextDir "share/applications/${siteAppFile a}" ''
+      [Desktop Entry]
+      Version=1.0
+      Type=Application
+      Terminal=false
+      Name=${a.name}
+      Comment=${a.comment}
+      Exec=google-chrome-stable --app=${a.url}
+      Icon=${../assets/icons + "/${a.key}.png"}
+      StartupWMClass=${wmClass a.url}
+      Categories=Education;
+    '') siteApps ++ [
       (pkgs.writeTextDir "share/applications/org.turbowarp.TurboWarp.desktop" ''
         [Desktop Entry]
         Type=Application
@@ -58,6 +87,7 @@ let
     "pcmanfm-qt.desktop"
   ] ++ map webAppFile webApps ++ [
     "org.turbowarp.TurboWarp.desktop"
+  ] ++ map siteAppFile siteApps ++ [
     "dev.zed.Zed.desktop"
   ]);
   # Desktop icons: under the computer/network/home/trash column, and in one
@@ -107,7 +137,8 @@ let
     text = ''
       id=$1 class=''${2:-}
       case "$class" in
-        google-chrome|crx_*|qterminal|dev.zed.Zed|turbowarp-desktop) ;;
+        # crx_*: Chrome's web apps, *__*: Chrome --app windows (siteApps)
+        google-chrome|crx_*|*__*|qterminal|dev.zed.Zed|turbowarp-desktop) ;;
         *) exit 0 ;;
       esac
       active() { xdotool getactivewindow 2>/dev/null || true; }

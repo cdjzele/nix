@@ -22,6 +22,7 @@ All laptops boot with **UEFI**.
 | Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu; CoderDojo wallpaper with Chrome and the terminal in the left column and the app icons in a row under the logo — `scripts/make-wallpaper.py`), auto-login as `ninja`, no screen lock, screen off after 5 minutes idle, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex, ViKiD — force-installed by Chrome policy, with desktop icons (renamed to short names at every boot) |
+| More web apps | Snap!, MakeCode Arcade, MicroBlocks, Tinkercad — in the menu and bottom bar only; open in a Chrome app window (`siteApps` in `modules/desktop.nix`) |
 | Zed | Text/code editor (nixpkgs `zed-editor`; needs a Vulkan graphics driver); AI features and telemetry off |
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
@@ -188,7 +189,8 @@ laptops are Belgian AZERTY already.)
 ## Checking a freshly installed laptop
 
 1. It logs in automatically as `ninja`.
-2. All app icons are on the desktop and in the bottom bar from the first start.
+2. All app icons are on the desktop and in the bottom bar from the first start
+   (Snap!, MakeCode Arcade, MicroBlocks and Tinkercad only in the bar and menu).
    The web apps work once Chrome has installed them (a minute after the first
    login); TurboWarp once Flathub has downloaded it (a few minutes).
 3. LEGO hub over USB: connect in the SPIKE app (let a firmware update finish if asked).

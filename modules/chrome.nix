@@ -69,6 +69,10 @@ in
         devices = [ { vendor_id = lego; product_id = 9; } { vendor_id = lego; product_id = 16; } ];  # SPIKE hubs
         urls = [ "https://spike.legoeducation.com" ];
       }
+      {
+        devices = [{ vendor_id = microbit; product_id = 516; }];   # micro:bit (DAPLink)
+        urls = [ "https://microblocks.fun" ];
+      }
     ];
   };
 }
