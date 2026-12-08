@@ -120,23 +120,19 @@ let
     fi
   '') webApps);
 
-  # Every program the pupil starts opens fullscreen, as if F11 was pressed
-  # (so F11 gives the normal window back). Only Chrome can start fullscreen
-  # by itself (--start-fullscreen, chrome.nix); for the others nothing can
-  # make the very first window fullscreen. So devilspie2 sees each new
-  # window, maximizes it at once (the window manager does that before the
-  # program has drawn much), and runs cdj-fullscreen, which presses F11 as
-  # soon as the window has the keyboard. (Making the window fullscreen
-  # through the window manager instead confuses the programs' own F11.)
-  # Programs without F11 (file manager, ...) just stay maximized.
+  # The web apps open fullscreen, as if F11 was pressed (so F11 gives the
+  # normal window back). Other programs open as they want (fullscreen made
+  # them harder to use). devilspie2 sees each new window; for web app
+  # windows it maximizes them at once and runs cdj-fullscreen, which
+  # presses F11 as soon as the window has the keyboard. (Making the window
+  # fullscreen through the window manager instead confuses Chrome's F11.)
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";
     runtimeInputs = [ pkgs.xdotool pkgs.xorg.xprop pkgs.gnugrep pkgs.coreutils ];
     text = ''
       id=$1 class=''${2:-}
       case "$class" in
-        # crx_*: Chrome's web apps, *__*: Chrome --app windows (siteApps)
-        google-chrome|crx_*|*__*|qterminal|dev.zed.Zed|turbowarp-desktop) ;;
+        crx_*|*__*) ;;   # Chrome's web apps, Chrome --app windows (siteApps)
         *) exit 0 ;;
       esac
       active() { xdotool getactivewindow 2>/dev/null || true; }
@@ -159,9 +155,12 @@ let
     '';
   };
   devilspieRules = pkgs.writeTextDir "fullscreen.lua" ''
-    if get_window_type() == "WINDOW_TYPE_NORMAL" then
+    -- Web app windows: class crx_<id> (Chrome's web apps) or host__path
+    -- (Chrome --app windows, see siteApps).
+    local class = string.gsub(get_class_instance_name() or "", "[^%w%._-]", "")
+    if get_window_type() == "WINDOW_TYPE_NORMAL"
+        and (string.find(class, "^crx_") or string.find(class, "__", 1, true)) then
       maximize()
-      local class = string.gsub(get_class_instance_name() or "", "[^%w%._-]", "")
       os.execute("${fullscreen}/bin/cdj-fullscreen " .. get_window_xid() .. " '" .. class .. "' &")
     end
   '';

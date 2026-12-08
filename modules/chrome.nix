@@ -19,9 +19,9 @@ in
       # Web Bluetooth is only enabled on Linux with this flag
       # (chrome://flags/#enable-experimental-web-platform-features).
       # Shortcuts created by Chrome also launch through this wrapper.
-      # --start-fullscreen: as if F11 was pressed (F11 gives the normal
-      # window back); see the fullscreen part of desktop.nix.
-      commandLineArgs = "--enable-experimental-web-platform-features --no-default-browser-check --start-fullscreen";
+      # --no-first-run: no welcome questions at the first start (the
+      # search engine is set by policy below, so no choice screen either).
+      commandLineArgs = "--enable-experimental-web-platform-features --no-default-browser-check --no-first-run";
     })
   ];
 
@@ -44,6 +44,19 @@ in
     PromotionalTabsEnabled = false;
     DefaultBrowserSettingEnabled = false;
     PasswordManagerEnabled = false;
+    # Search with DuckDuckGo without AI answers. Setting it here also skips
+    # Chrome's "choose your search engine" screen.
+    DefaultSearchProviderEnabled = true;
+    DefaultSearchProviderName = "DuckDuckGo (no AI)";
+    DefaultSearchProviderKeyword = "duckduckgo.com";
+    DefaultSearchProviderSearchURL = "https://noai.duckduckgo.com/?q={searchTerms}";
+    DefaultSearchProviderSuggestURL = "https://noai.duckduckgo.com/ac/?q={searchTerms}&type=list";
+    DefaultSearchProviderIconURL = "https://duckduckgo.com/favicon.ico";
+    # No "ad privacy" pop-up at the first start (and those ad features off).
+    PrivacySandboxPromptEnabled = false;
+    PrivacySandboxAdTopicsEnabled = false;
+    PrivacySandboxSiteEnabledAdsEnabled = false;
+    PrivacySandboxAdMeasurementEnabled = false;
 
     WebAppInstallForceList = map webApp [
       "https://spike.legoeducation.com/"
