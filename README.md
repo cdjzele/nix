@@ -128,6 +128,20 @@ the installer runs, so it cannot hold the list.)
    On the ProBook and the Dell, Secure Boot off.) The install script refuses to run when the
    stick was started in legacy mode.
 
+   **HP ProBook 650 G5** (starts the Windows installer instead of the stick?
+   Then Secure Boot is still on: the stick is not signed for it, so the laptop
+   silently skips it):
+   - Switch on and tap **Esc** repeatedly: *Startup Menu* (F9 boot menu,
+     F10 setup). If Windows starts anyway, it was only hibernated: hold the
+     power button 5 s, then try again.
+   - F10 → *Advanced → Secure Boot Configuration*: **Secure Boot disabled**,
+     Legacy Support disabled. *Advanced → Boot Options*: USB Storage Boot
+     enabled. Save with F10.
+   - At the next start, **type the 4-digit code** shown on screen to confirm
+     (otherwise the change is cancelled). Then Esc → F9 → the UEFI USB entry.
+   - Still not working: a BIOS administrator password, or HP *Sure Recover*
+     (F10 → *Security*), may be in the way.
+
    In the USB stick's own boot menu, pick the default **Linux LTS** entry
    (LTS = long-term support kernel). Only if some hardware does not work
    (e.g. no Wi-Fi), try the *latest kernel* entry; then that model also needs
