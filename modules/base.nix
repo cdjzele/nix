@@ -25,7 +25,7 @@
     };
     ipv4 = {
       method = "auto";
-      link-local = "fallback";
+      link-local = "4";   # fallback (keyfiles want the number)
     };
     ipv6.method = "auto";
   };
