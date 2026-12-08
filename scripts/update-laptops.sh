@@ -50,6 +50,7 @@ known=~/.ssh/known_hosts_cdj
 # Find the laptops' addresses (cdj-zele-NN.local, announced by the laptops
 # themselves). WSL cannot resolve *.local names, but Windows can: then all
 # names are looked up in one PowerShell call.
+echo "Looking for the laptops on the network..."
 declare -A addr
 names=()
 for n in "${numbers[@]}"; do names+=("$(printf 'cdj-zele-%02d' "$((10#$n))")"); done
@@ -57,12 +58,18 @@ for h in "${names[@]}"; do
   addr[$h]=$(getent ahostsv4 "$h.local" 2>/dev/null | awk '{ print $1; exit }') || true
 done
 if command -v powershell.exe >/dev/null; then
+  # All names at the same time: a name that is not found takes Windows a
+  # few seconds, one after the other that was more than a minute for 30.
   list=$(printf "'%s.local'," "${names[@]}")
   while read -r h ip; do
     [ -n "$ip" ] && [ -z "${addr[${h%.local}]:-}" ] && addr[${h%.local}]=$ip
-  done < <(powershell.exe -NoProfile -Command "foreach (\$n in @(${list%,})) {
-      \$r = Resolve-DnsName \$n -Type A -ErrorAction SilentlyContinue | Select-Object -First 1
-      if (\$r) { \$n + ' ' + \$r.IPAddress } }" 2>/dev/null | tr -d '\r')
+  done < <(powershell.exe -NoProfile -Command "\$n = @(${list%,})
+    \$t = \$n | ForEach-Object { [System.Net.Dns]::GetHostAddressesAsync(\$_) }
+    try { [void][System.Threading.Tasks.Task]::WaitAll(\$t, 5000) } catch {}
+    for (\$i = 0; \$i -lt \$n.Count; \$i++) {
+      if (\$t[\$i].Status -eq 'RanToCompletion') {
+        \$a = \$t[\$i].Result | Where-Object { \$_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1
+        if (\$a) { \$n[\$i] + ' ' + \$a } } }" 2>/dev/null | tr -d '\r')
 fi
 
 # --wifi: one nmcli command per network (an existing one with the same
@@ -119,10 +126,20 @@ update_one() {
         echo restarting; sudo systemctl reboot"
       ;;
   esac
-  local out
-  if out=$(ssh -n -A -o BatchMode=yes -o ConnectTimeout=5 -o LogLevel=ERROR \
+  local out ok try
+  # Up to 3 attempts when the connection itself fails (the network from WSL
+  # sometimes drops a connection attempt); then nothing ran on the laptop
+  # yet, so trying again is safe.
+  for try in 1 2 3; do
+    ok=yes
+    out=$(ssh -n -A -o BatchMode=yes -o ConnectTimeout=8 -o LogLevel=ERROR \
       -o HostKeyAlias="$host" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new \
-      "admin@$ip" "$remote" 2>&1); then
+      "admin@$ip" "$remote" 2>&1) || ok=""
+    [ -n "$ok" ] && break
+    echo "$out" | grep -q "^ssh: connect to host" || break
+    sleep 3
+  done
+  if [ -n "$ok" ]; then
     echo "$host  $ip  OK: $(echo "$out" | tail -2 | tr '\n' ' ')"
   else
     echo "$host  $ip  FAILED:"
