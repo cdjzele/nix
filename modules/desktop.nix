@@ -147,11 +147,7 @@ let
     name = "cdj-fullscreen";
     runtimeInputs = [ pkgs.xdotool pkgs.xprop pkgs.gnugrep pkgs.coreutils ];
     text = ''
-      id=$1 class=''${2:-}
-      case "$class" in
-        crx_*|*__*) ;;   # Chrome's web apps, Chrome --app windows (siteApps)
-        *) exit 0 ;;
-      esac
+      id=$1
       active() { xdotool getactivewindow 2>/dev/null || true; }
       full() { xprop -id "$id" _NET_WM_STATE 2>/dev/null | grep -q FULLSCREEN; }
       # Wait (max. 5 s) until the window has the keyboard.
@@ -172,13 +168,16 @@ let
     '';
   };
   devilspieRules = pkgs.writeTextDir "fullscreen.lua" ''
-    -- Web app windows: class crx_<id> (Chrome's web apps) or host__path
-    -- (Chrome --app windows, see siteApps).
-    local class = string.gsub(get_class_instance_name() or "", "[^%w%._-]", "")
+    -- Web app windows: every Chrome window except the normal browser
+    -- windows (WM_CLASS "google-chrome", "Google-chrome"). Chrome names an
+    -- app window after the app: crx_<id> (installed web apps) or the
+    -- website, e.g. vikid.be or snap.berkeley.edu__snap_snap.html (--app
+    -- windows: the siteApps, and web apps Chrome has not installed yet).
     if get_window_type() == "WINDOW_TYPE_NORMAL"
-        and (string.find(class, "^crx_") or string.find(class, "__", 1, true)) then
+        and get_window_class() == "Google-chrome"
+        and get_class_instance_name() ~= "google-chrome" then
       maximize()
-      os.execute("${fullscreen}/bin/cdj-fullscreen " .. get_window_xid() .. " '" .. class .. "' &")
+      os.execute("${fullscreen}/bin/cdj-fullscreen " .. get_window_xid() .. " &")
     end
   '';
   # At the pupil's login: mark the desktop launchers as trusted (else the
@@ -248,6 +247,10 @@ in
       </property>
     </channel>
   '';
+
+  environment.etc."cdj/xfwm4-small.xml".text = builtins.replaceStrings
+    [ "Default-hdpi" "Sans Bold 12" ] [ "Default" "Sans Bold 10" ]
+    config.environment.etc."xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml".text;
 
   # System-wide LXQt defaults in /etc/xdg (used where the LXQt packages ship
   # no default of their own in etc/xdg).
@@ -392,13 +395,14 @@ in
     theme = { mode = "dark"; light = "One Light"; dark = "One Dark"; };
   };
   # Desktop (pcmanfm-qt): CoderDojo wallpaper (assets/wallpaper.png, made by
-  # scripts/make-wallpaper.py) and 64px icons. The margins and cell width
+  # scripts/make-wallpaper.py) and 64px icons (48px on small screens). The
+  # icon size, margins and cell width
   # (@...@) are filled in at every start by desktop-layout.sh, from the
   # screen size, so the icon row lands centred under the star.
   environment.etc."cdj/pcmanfm-settings.conf".text = ''
     [Desktop]
     BgColor=#0069ff
-    DesktopIconSize=64
+    DesktopIconSize=@ICON@
     DesktopShortcuts=Home, Trash, Computer, Network
     FgColor=#ffffff
     Font="Sans,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1,,0,0"
@@ -428,6 +432,27 @@ in
       for f in session lxqt panel power lxqt-powermanagement; do
         install -m 644 -o ninja -g users /etc/cdj/lxqt-$f.conf /home/ninja/.config/lxqt/$f.conf
       done
+      # Screen size (WxH), from the graphics driver (wait max. 10 s for it).
+      size=1920x1080
+      for _ in $(seq 20); do
+        m=$(cat /sys/class/drm/card*-eDP-*/modes /sys/class/drm/card*-LVDS-*/modes 2>/dev/null | head -1 || true)
+        [ -n "$m" ] && { size=$m; break; }
+        sleep 0.5
+      done
+      h=''${size#*x}; h=''${h%%[^0-9]*}
+      # Small screens (less than 900 pixels high, e.g. the EliteBook's
+      # 1366x768): everything a bit smaller (the desktop icons: see
+      # desktop-layout.sh). The title bars: xfwm4's normal theme instead of
+      # the large one, in the pupil's own xfconf settings.
+      xfwm=/home/ninja/.config/xfce4/xfconf/xfce-perchannel-xml
+      if [ "$h" -lt 900 ]; then
+        sed -i 's/^panelSize=44$/panelSize=36/; s/^iconSize=32$/iconSize=24/' /home/ninja/.config/lxqt/panel.conf
+        sed -i 's/^font="Sans,11,/font="Sans,10,/' /home/ninja/.config/lxqt/lxqt.conf
+        install -d -o ninja -g users /home/ninja/.config/xfce4 /home/ninja/.config/xfce4/xfconf $xfwm
+        install -m 644 -o ninja -g users /etc/cdj/xfwm4-small.xml $xfwm/xfwm4.xml
+      else
+        rm -f $xfwm/xfwm4.xml
+      fi
       # Desktop folder (Dutch name; normally made at the first login).
       as_ninja() { ${pkgs.util-linux}/bin/runuser -u ninja -- env HOME=/home/ninja LANG=nl_BE.UTF-8 "$@"; }
       as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dirs-update
@@ -443,7 +468,7 @@ in
       # under the star (order as arranged on the first laptop).
       pcm=/home/ninja/.config/pcmanfm-qt/lxqt
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
-      ${pkgs.bash}/bin/bash ${./desktop-layout.sh} /etc/cdj/pcmanfm-settings.conf $pcm \
+      CDJ_SCREEN=$size ${pkgs.bash}/bin/bash ${./desktop-layout.sh} /etc/cdj/pcmanfm-settings.conf $pcm \
         ${fileNames desktopColumn} -- ${fileNames desktopRow}
       chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
 

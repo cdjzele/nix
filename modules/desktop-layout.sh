@@ -19,16 +19,15 @@ while [ $# -gt 0 ] && [ "$1" != -- ]; do column+=("$1"); shift; done
 shift
 n=$#
 
-size=1920x1080
-[ -n "${CDJ_SCREEN:-}" ] || for _ in $(seq 20); do   # wait (max. 10 s) for the graphics driver
-  m=$(cat /sys/class/drm/card*-eDP-*/modes /sys/class/drm/card*-LVDS-*/modes 2>/dev/null | head -1)
-  [ -n "$m" ] && { size=$m; break; }
-  sleep 0.5
-done
-size=${CDJ_SCREEN:-$size}   # for testing
+size=${CDJ_SCREEN:-1920x1080}   # WxH, measured by the service
 W=${size%x*} H=${size#*x}
 H=${H%%[^0-9]*}
-panel=44
+# Small screens (e.g. 1366x768): smaller panel and desktop icons (the same
+# limit as in desktop.nix).
+if [ "$H" -lt 900 ]; then panel=36 icon=48; else panel=44 icon=64; fi
+# Height of a desktop cell as pcmanfm-qt starts from (136 for 64px icons:
+# icon + 3 lines of text + margins), and of an icon with its name.
+cellh=$(( icon + 72 )) itemh=$(( icon + 22 ))
 
 # Horizontal. Icons in every second column if that fits next to the left
 # column, otherwise in neighbouring columns (narrow screens). For icon
@@ -60,31 +59,31 @@ done
 s=$(( W * 1000 / 1920 > H * 1000 / 1080 ? W * 1000 / 1920 : H * 1000 / 1080 ))
 star=$(( H / 2 + (738 - 540) * s / 1000 ))
 yc=$(( (star + H - panel) / 2 ))
-# Row height: pcmanfm-qt starts from 136px; it shrinks the rows when that
+# Row height: pcmanfm-qt starts from $cellh; it shrinks the rows when that
 # makes room for one more row, otherwise it spreads the space left at the
 # bottom over the rows (DesktopWindow::updateItemDelegate; checked against
 # 6 measurements on the Dell). So it depends on the top and bottom margins:
 # try margins and take the one with a row whose icon+name (drawn at the top of its cell,
-# about 86px high) has its middle closest to yc, with a small top margin.
+# $itemh high) has its middle closest to yc, with a small top margin.
 # The left column (4 icons) must still fit in the height.
-best=99999 top=12 bottom=12 rowtop=$yc rowh=136
+best=99999 top=12 bottom=12 rowtop=$yc rowh=$cellh
 for t in $(seq 12 60); do
   for b in $(seq 12 2 160); do
-    a=$(( H - panel - t - b )); k=$(( a / 136 )); g=$(( a % 136 ))
-    sub=$(( (136 - g + 2 * k + 1) / (2 * k + 2) ))
-    if [ $sub -le 6 ]; then c=$(( 136 - 2 * sub )); else c=$(( 136 + 2 * (g / k / 2) )); fi
+    a=$(( H - panel - t - b )); k=$(( a / cellh )); g=$(( a % cellh ))
+    sub=$(( (cellh - g + 2 * k + 1) / (2 * k + 2) ))
+    if [ $sub -le 6 ]; then c=$(( cellh - 2 * sub )); else c=$(( cellh + 2 * (g / k / 2) )); fi
     [ $(( t + 4 * c )) -gt $(( H - panel - b )) ] && continue
-    r=$(( t + (yc - 43 - t) / c * c ))
+    r=$(( t + (yc - itemh / 2 - t) / c * c ))
     for rt in $r $(( r + c )); do
       [ $(( rt + c + 2 )) -gt $(( H - panel - b )) ] && continue
-      d=$(( rt + 43 - yc )); [ $d -lt 0 ] && d=$(( -d ))
+      d=$(( rt + itemh / 2 - yc )); [ $d -lt 0 ] && d=$(( -d ))
       d=$(( d + (t - 12) / 2 ))   # and the left column not too low
       if [ $d -lt $best ]; then best=$d top=$t bottom=$b rowtop=$rt rowh=$c; fi
     done
   done
 done
 
-sed "s/@LEFT@/$left/; s/@TOP@/$top/; s/@BOTTOM@/$bottom/; s/@CELLX@/$mx/" "$template" > "$out/settings.conf"
+sed "s/@LEFT@/$left/; s/@TOP@/$top/; s/@BOTTOM@/$bottom/; s/@CELLX@/$mx/; s/@ICON@/$icon/" "$template" > "$out/settings.conf"
 # Top left of the cells (+2): pcmanfm-qt only accepts a position when a
 # whole cell fits from there, then moves it to the top left of its cell.
 x=$(( left + col * cell + 2 ))
@@ -102,4 +101,4 @@ for f in "$@"; do
   printf '[%s]\npos=@Point(%d %d)\n\n' "$f" $x $y >> "$out/desktop-items-0.conf"
   x=$(( x + step * cell ))
 done
-echo "screen ${W}x$H: cell $cell, margins $left/$top/$bottom, row at $rowtop (+$rowh), every $step column(s)"
+echo "screen ${W}x$H: icons $icon, cell $cell, margins $left/$top/$bottom, row at $rowtop (+$rowh), every $step column(s)"
