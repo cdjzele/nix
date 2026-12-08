@@ -31,8 +31,6 @@ let
       comment = "Make retro games with blocks, JavaScript or Python"; }
     { key = "microblocks"; name = "MicroBlocks"; url = "https://microblocks.fun/run/microblocks.html";
       comment = "Live blocks programming for the micro:bit"; }
-    { key = "tinkercad"; name = "Tinkercad"; url = "https://www.tinkercad.com/";
-      comment = "3D design, circuits and code blocks"; }
   ];
   siteAppFile = a: "cdj-${a.key}.desktop";
   wmClass = url: let rest = lib.removePrefix "https://" url; in
