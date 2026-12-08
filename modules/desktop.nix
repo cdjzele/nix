@@ -33,13 +33,23 @@ let
   # to group them): host + path with "/" as "_".
   siteApps = [
     { key = "snap"; name = "Snap!"; url = "https://snap.berkeley.edu/snap/snap.html";
-      comment = "Blocks programming, like Scratch but further"; }
+      comment = "Blocks programming, like Scratch but further";
+      settings = { "-snap-setting-language" = "nl"; "-snap-setting-magnification" = "1.25"; }; }
     { key = "makecode-arcade"; name = "MakeCode Arcade"; url = "https://arcade.makecode.com/";
       comment = "Make retro games with blocks, JavaScript or Python"; }
     { key = "microblocks"; name = "MicroBlocks"; url = "https://microblocks.fun/run/microblocks.html";
-      comment = "Live blocks programming for the micro:bit"; }
+      comment = "Live blocks programming for the micro:bit";
+      settings = { user-prefs = builtins.toJSON { locale = "nl"; }; }; }
   ];
   siteAppFile = a: "cdj-${a.key}.desktop";
+  # Their settings (Dutch, Snap! at 125%), preset in Chrome at login: these
+  # sites keep them in the browser (localStorage). See site-settings.py.
+  siteSettings = pkgs.writeText "cdj-site-settings.json" (builtins.toJSON
+    (lib.listToAttrs (map (a: {
+      name = lib.concatStringsSep "/" (lib.take 3 (lib.splitString "/" a.url));   # origin
+      value = a.settings;
+    }) (lib.filter (a: a ? settings) siteApps))));
+  sitePython = pkgs.python3.withPackages (p: [ p.plyvel ]);
   wmClass = url: let rest = lib.removePrefix "https://" url; in
     builtins.replaceStrings [ "/" ] [ "_" ]
       (lib.head (lib.splitString "/" rest) + "_/" + lib.concatStringsSep "/" (lib.tail (lib.splitString "/" rest)));
@@ -175,6 +185,11 @@ let
   # file manager asks before starting them), then watch for new windows.
   sessionStart = pkgs.writeShellScript "cdj-session-start" ''
     [ "$USER" = ninja ] || exit 0
+    # Website settings in Chrome (only while Chrome is not running).
+    if ! ${pkgs.procps}/bin/pgrep -u ninja -x chrome >/dev/null; then
+      ${sitePython}/bin/python3 ${./site-settings.py} ${siteSettings} \
+        "$HOME/.config/google-chrome/Default" || true
+    fi
     desk=$(${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)
     for f in "$desk"/*.desktop; do
       ${pkgs.glib.bin}/bin/gio set "$f" metadata::trust true || true

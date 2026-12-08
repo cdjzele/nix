@@ -44,6 +44,9 @@ in
     PromotionalTabsEnabled = false;
     DefaultBrowserSettingEnabled = false;
     PasswordManagerEnabled = false;
+    # No "translate this page?" pop-up (e.g. on MicroBlocks, which says it
+    # is English even when set to Dutch); translating an app breaks it.
+    TranslateEnabled = false;
     # Search with DuckDuckGo without AI answers. Setting it here also skips
     # Chrome's "choose your search engine" screen.
     DefaultSearchProviderEnabled = true;
