@@ -97,6 +97,30 @@ for key in /run/cdj-list/cdj-fleet-key; do
   fi
 done
 
+# Wi-Fi networks (e.g. the library's), if the CDJ list stick has a file
+# cdj-wifi.txt with lines "network name|password" (open network: no "|").
+# Not in the repository: GitHub is public.
+wifi=/run/cdj-list/cdj-wifi.txt
+if [ -f "$wifi" ]; then
+  i=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}                       # file edited on Windows
+    case "$line" in ''|'#'*) continue ;; esac
+    ssid=${line%%|*} psk=${line#*|}
+    ssid=${ssid//\\/\\\\} psk=${psk//\\/\\\\}   # "\" is special in these files
+    i=$((i + 1))
+    f=/mnt/etc/NetworkManager/system-connections/cdj-wifi-$i.nmconnection
+    install -D -m 600 /dev/null "$f"
+    printf '[connection]\nid=%s\ntype=wifi\nautoconnect=true\n\n[wifi]\nmode=infrastructure\nssid=%s\n\n' \
+      "$ssid" "$ssid" >"$f"
+    if [[ "$line" == *"|"* ]]; then
+      printf '[wifi-security]\nkey-mgmt=wpa-psk\npsk=%s\n\n' "$psk" >>"$f"
+    fi
+    printf '[ipv4]\nmethod=auto\n\n[ipv6]\nmethod=auto\n' >>"$f"
+    echo "Wi-Fi network added: $ssid"
+  done <"$wifi"
+fi
+
 echo "Done. Remove the USB stick and reboot."
 }
 

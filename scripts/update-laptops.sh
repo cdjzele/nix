@@ -8,6 +8,10 @@
 #   scripts/update-laptops.sh --status       # show version of each laptop
 #   scripts/update-laptops.sh --switch       # apply now (nobody using them!)
 #   scripts/update-laptops.sh --reboot       # prepare, then restart them
+#   scripts/update-laptops.sh --wifi FILE    # add Wi-Fi networks (no update)
+#
+# --wifi: FILE has lines "network name|password" (as cdj-wifi.txt on the
+# CDJ list stick, which new installs get automatically). Keep it off GitHub.
 #
 # Default ("boot"): download and build the newest version from GitHub; the
 # laptop keeps running the old version and switches at its next start. So it
@@ -18,12 +22,15 @@ set -euo pipefail
 repo="https://github.com/cdjzele/nix"
 mode=boot
 numbers=()
-for arg in "$@"; do
+wififile=""
+while [ $# -gt 0 ]; do
+  arg=$1; shift
   case "$arg" in
+    --wifi) mode=wifi; wififile=${1:?--wifi needs a file}; shift ;;
     --status) mode=status ;;
     --switch) mode=switch ;;
     --reboot) mode=reboot ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *-*) for ((n = ${arg%-*}; n <= ${arg#*-}; n++)); do numbers+=("$n"); done ;;
     *) numbers+=("$arg") ;;
   esac
@@ -58,7 +65,24 @@ if command -v powershell.exe >/dev/null; then
       if (\$r) { \$n + ' ' + \$r.IPAddress } }" 2>/dev/null | tr -d '\r')
 fi
 
-if [ "$mode" != status ]; then
+# --wifi: one nmcli command per network (an existing one with the same
+# name is replaced), quoted so names and passwords pass through SSH as is.
+wifi_cmd=""
+if [ "$mode" = wifi ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in ''|'#'*) continue ;; esac
+    ssid=${line%%|*}
+    add=(sudo nmcli connection add type wifi con-name "$ssid" ifname '*' ssid "$ssid" connection.autoconnect yes)
+    [ "$line" != "$ssid" ] && add+=(wifi-sec.key-mgmt wpa-psk wifi-sec.psk "${line#*|}")
+    wifi_cmd+="sudo nmcli connection delete id $(printf '%q' "$ssid") >/dev/null 2>&1 || true
+      $(printf '%q ' "${add[@]}") >/dev/null && echo $(printf '%q' "Wi-Fi: $ssid")
+"
+  done <"$wififile"
+  [ -n "$wifi_cmd" ] || { echo "No networks in $wififile"; exit 1; }
+fi
+
+if [ "$mode" != status ] && [ "$mode" != wifi ]; then
   rev=$(git ls-remote "$repo" refs/heads/main | cut -f1)
   echo "Newest version on GitHub: ${rev:0:7}"
 fi
@@ -80,6 +104,8 @@ update_one() {
     echo "runs ${run:-?}$pending"'
   case "$mode" in
     status) remote="$show" ;;
+    wifi) remote="set -e
+      $wifi_cmd" ;;
     *)
       local op=boot; [ "$mode" = switch ] && op=switch
       remote="set -e
@@ -112,6 +138,7 @@ case "$mode" in
   boot)   echo "Preparing the update; laptops switch at their next start..." ;;
   switch) echo "Applying the update NOW..." ;;
   reboot) echo "Updating, then restarting the laptops..." ;;
+  wifi)   echo "Adding the Wi-Fi networks from $wififile..." ;;
 esac
 for n in "${numbers[@]}"; do
   update_one "$n" >"$logdir/$n" &

@@ -109,6 +109,21 @@ one line per laptop: number, serial number, model, date. With it:
 - a new laptop gets the next free number;
 - reusing a number of another laptop asks for confirmation.
 
+**Wi-Fi (e.g. the library's):** put a text file `cdj-wifi.txt` on the list
+stick, one line per network: the network name, `|`, the password (no `|`
+and no password for an open network):
+
+```
+# network name|password
+Bibliotheek Zele|the password from the door
+```
+
+The installer then connects to it by itself when there is no cable, and
+every installed laptop connects to these networks automatically. Laptops
+that are already installed get them with
+`scripts/update-laptops.sh --wifi cdj-wifi.txt` (from a copy of the file
+on your PC). Never put this file in the repository: GitHub is public.
+
 Without the list stick, the installer just asks for the number. (Ventoy keeps
 the ISO on a writable partition, but it most likely locks that partition while
 the installer runs, so it cannot hold the list.)
@@ -225,6 +240,7 @@ scripts/update-laptops.sh              # prepare the newest version on all lapto
 scripts/update-laptops.sh 3 5 8-11     # ... or only on some laptops
 scripts/update-laptops.sh --switch     # apply right away (nobody working on them!)
 scripts/update-laptops.sh --reboot     # prepare, then restart them
+scripts/update-laptops.sh --wifi FILE  # add the Wi-Fi networks of FILE (see the list stick)
 ```
 
 - Without `--switch`/`--reboot` it is safe during a lesson: the laptops

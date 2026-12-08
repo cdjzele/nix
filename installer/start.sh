@@ -19,32 +19,13 @@ ask() { local answer; read -r -p "$1" answer </dev/tty; printf '%s' "$answer"; }
 cleanup() { mountpoint -q "$mnt" && umount "$mnt"; return 0; }
 trap cleanup EXIT
 
-# --- 1. Network --------------------------------------------------------------
-online() { curl -fs -o /dev/null --max-time 5 https://github.com; }
-
 say "CDJ Zele laptop installer"
-echo "Waiting for the network..."
-for _ in {1..15}; do online && break; sleep 2; done
-while ! online; do
-  say "No internet. Plug in a network cable, or choose a Wi-Fi network."
-  ask "Press Enter for the Wi-Fi menu (Esc there to go back)... " >/dev/null
-  nmtui connect || true
-  for _ in {1..10}; do online && break; sleep 2; done
-done
-echo "Network OK."
 
-# Latest install script; first check that this laptop model is supported
-# (before asking anything).
-curl -fsSL "$repo_raw/install.sh" -o /tmp/install.sh
-if ! bash /tmp/install.sh --check; then
-  say "This laptop cannot be installed (see above)."
-  exit 1
-fi
-
-# --- 2. Laptop list on a USB stick ---------------------------------------------
+# --- 1. Laptop list on a USB stick ---------------------------------------------
 # Only USB or removable drives, so the laptop's own disk is never touched.
 # Mounted read-only to look, read-write only when used.
 mkdir -p "$mnt"
+udevadm settle --timeout=10 || true   # USB sticks found at start-up
 usb_parts() {
   local disk tran rm
   while read -r disk tran rm; do
@@ -67,6 +48,43 @@ while read -r dev; do
   fi
   umount "$mnt"
 done < <(usb_parts)
+
+# --- 2. Network --------------------------------------------------------------
+online() { curl -fs -o /dev/null --max-time 5 https://github.com; }
+
+echo "Waiting for the network..."
+for _ in {1..15}; do online && break; sleep 2; done
+# No cable: try the Wi-Fi networks on the list stick (cdj-wifi.txt, lines
+# "network name|password"; install.sh also puts them on the laptop).
+if ! online && [ -n "$list" ] && [ -f "$mnt/cdj-wifi.txt" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case "$line" in ''|'#'*) continue ;; esac
+    ssid=${line%%|*}
+    echo "Wi-Fi: connecting to $ssid..."
+    if [ "$line" != "$ssid" ]; then
+      nmcli -w 30 device wifi connect "$ssid" password "${line#*|}" </dev/null >/dev/null 2>&1 || true
+    else
+      nmcli -w 30 device wifi connect "$ssid" </dev/null >/dev/null 2>&1 || true
+    fi
+    for _ in {1..10}; do online && break 2; sleep 2; done
+  done <"$mnt/cdj-wifi.txt"
+fi
+while ! online; do
+  say "No internet. Plug in a network cable, or choose a Wi-Fi network."
+  ask "Press Enter for the Wi-Fi menu (Esc there to go back)... " >/dev/null
+  nmtui connect || true
+  for _ in {1..10}; do online && break; sleep 2; done
+done
+echo "Network OK."
+
+# Latest install script; first check that this laptop model is supported
+# (before asking anything).
+curl -fsSL "$repo_raw/install.sh" -o /tmp/install.sh
+if ! bash /tmp/install.sh --check; then
+  say "This laptop cannot be installed (see above)."
+  exit 1
+fi
 
 # --- 3. Laptop number ----------------------------------------------------------
 serial=$(tr -d ' \n' </sys/class/dmi/id/product_serial 2>/dev/null || true)
