@@ -1,0 +1,20 @@
+# "Release" button (GitHub website or app: Actions -> Release -> Run
+# workflow): sets the "release" branch to the newest commit on main. Every
+# laptop updates itself to the release at its next start (cdj-boot-update,
+# see modules/updates.nix), so this is the way to update all laptops from a
+# phone, e.g. before a session: press the button, then start the laptops.
+name: Release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: |
+          git push origin HEAD:refs/heads/release --force
+          echo "Release: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"

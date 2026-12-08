@@ -28,7 +28,7 @@ All laptops boot with **UEFI**.
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
 | Bluetooth | BlueZ + blueman; Dell, ProBook: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
-| Updates | only when the admin runs `scripts/update-laptops.sh` (never automatically) |
+| Updates | only when the admin decides: `scripts/update-laptops.sh`, or the "Release" button on GitHub (laptops update to the release at their next start) |
 
 ## Layout
 
@@ -38,12 +38,14 @@ hardware/hp-elitebook-840-g1.nix
 hardware/hp-probook-650-g5.nix
 hardware/dell-latitude-5480.nix per-model kernel modules
 modules/boot.nix                UEFI boot (systemd-boot), disks by label
-modules/base.nix               locale, network, nix, ssh (no auto-updates)
+modules/base.nix               locale, network, nix, ssh
 modules/users.nix              admin + ninja (pupil)
 modules/desktop.nix            LXQt, LightDM auto-login, flatpak/TurboWarp
 modules/chrome.nix             Chrome + policies + web apps
 modules/robotics.nix           udev rules, Bluetooth, firmware
 scripts/update-laptops.sh      update the laptops (run by the admin)
+modules/updates.nix            cdj-update-all, update to the release at start
+.github/workflows/release.yml  "Release" button: set the release to main
 install.sh                     wipe + install one laptop from the live USB
                                (detects the model, installs cdj-zele-NN-<model>)
 installer/iso.nix              the install USB stick (AZERTY, starts by itself)
@@ -230,9 +232,36 @@ laptops are Belgian AZERTY already.)
 
 ## Maintaining
 
-The laptops **never update by themselves**. Pushing to GitHub changes
-nothing on them until you run the update script, from a PC on the school
-network with the admin SSH key (Linux, or WSL on Windows):
+Pushing to GitHub changes nothing on the laptops. They update in two ways,
+both only when you decide:
+
+### The release: from your phone, works on any network
+
+The `release` branch on GitHub is the version the laptops should run. At
+every start (30 seconds after), each laptop checks it and, if it runs
+another version, updates itself to it right away, with a message on the
+screen (it keeps working meanwhile; it only needs internet, nothing has to
+reach the laptop). What is only set at start (e.g. the desktop layout)
+follows at the next start.
+
+To update all laptops, e.g. before a session:
+
+1. Set the release to the newest version: on GitHub (website or app):
+   **Actions → Release → Run workflow**. (`scripts/update-laptops.sh` also
+   does this when it updates all laptops.)
+2. Start the laptops about 10 minutes before the session. "Laptop
+   bijgewerkt" appears when one is done; `--status` or `cdj-update-all
+   --status` shows the versions.
+
+A laptop that cannot reach GitHub (no internet) just starts as it was and
+tries again at its next start. Undo a bad release: run the button again
+after fixing `main`, or pick the older version in the boot menu.
+
+### The update script: from a PC on the same network
+
+Run it from a PC with the admin SSH key (Linux, or WSL on Windows), on the
+same network as the laptops (a guest Wi-Fi may block this: then use a switch
+with cables, see below, or the release):
 
 ```
 scripts/update-laptops.sh --status     # which version each laptop runs
@@ -246,7 +275,13 @@ scripts/update-laptops.sh --wifi FILE  # add the Wi-Fi networks of FILE (see the
 - Without `--switch`/`--reboot` it is safe during a lesson: the laptops
   download and build the update (a few minutes of network and CPU), keep
   running the old version, and switch at their **next start**.
-- All laptops get exactly the same commit: the newest one on `main`.
+- All laptops get exactly the same commit: the newest one on `main`. Without
+  laptop numbers, it also sets the release to that commit, so laptops that
+  were off update themselves at their next start.
+- On a plain switch (no router), the laptops give themselves an address on
+  the cable (169.254.x.x, after about a minute) and can be reached over it,
+  while the internet goes through the Wi-Fi (`cdj-wired` in
+  `modules/base.nix`).
 - Laptops that are off are skipped; run the script again later for those.
   `--status` shows which ones are behind.
 - It uses `sudo` on the laptops without a password through the forwarded SSH

@@ -20,6 +20,16 @@ let
     read -r mode rev _ <<<"''${SSH_ORIGINAL_COMMAND:-}"
     exec /run/wrappers/bin/sudo -n ${selfUpdate}/bin/cdj-self-update "$mode" "''${rev:-}"
   '';
+  # At every start: update to the commit of the "release" branch on GitHub
+  # if this laptop runs another one. Moving that branch is the decision to
+  # update (scripts/update-laptops.sh, or the "Release" button on GitHub,
+  # see .github/workflows/release.yml); laptops then only need internet,
+  # not to be reachable from a PC (guest Wi-Fi blocks that).
+  bootUpdate = pkgs.writeShellApplication {
+    name = "cdj-boot-update";
+    runtimeInputs = [ selfUpdate pkgs.git pkgs.util-linux pkgs.libnotify pkgs.coreutils ];
+    text = builtins.readFile ./updates/cdj-boot-update.sh;
+  };
   fleetKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDTMJ2yfJflQuD2mFsjOiMSBedzVany0faahk+jgZ6i+ cdj-fleet";
 in
 {
@@ -38,4 +48,17 @@ in
   }];
 
   systemd.tmpfiles.rules = [ "d /var/lib/cdj 0700 root root -" ];
+
+  # Shortly after start (not during it: the update may restart services).
+  systemd.timers.cdj-boot-update = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnBootSec = "30s";
+  };
+  systemd.services.cdj-boot-update = {
+    description = "Update to the release on GitHub";
+    serviceConfig.Type = "oneshot";
+    # The update itself must not stop this service halfway.
+    restartIfChanged = false;
+    script = "${bootUpdate}/bin/cdj-boot-update";
+  };
 }

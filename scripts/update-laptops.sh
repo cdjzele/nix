@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Update the classroom laptops, only when YOU run this (they never update by
-# themselves). Run it from a PC on the school network that has the admin SSH
-# key (~/.ssh/id_ed25519); works from Linux and from WSL on Windows.
+# Update the classroom laptops. Run it from a PC on the same network that
+# has the admin SSH key (~/.ssh/id_ed25519); works from Linux and from WSL
+# on Windows. (Laptops only update by themselves to the "release", below.)
 #
 #   scripts/update-laptops.sh                # prepare update on all laptops found
 #   scripts/update-laptops.sh 3 5 8-11       # only these laptop numbers
@@ -12,6 +12,10 @@
 #
 # --wifi: FILE has lines "network name|password" (as cdj-wifi.txt on the
 # CDJ list stick, which new installs get automatically). Keep it off GitHub.
+#
+# Updating all laptops also sets the "release" branch to that version: a
+# laptop updates itself to the release at every start (if it has internet),
+# so laptops that were off or unreachable catch up by themselves.
 #
 # Default ("boot"): download and build the newest version from GitHub; the
 # laptop keeps running the old version and switches at its next start. So it
@@ -30,13 +34,14 @@ while [ $# -gt 0 ]; do
     --status) mode=status ;;
     --switch) mode=switch ;;
     --reboot) mode=reboot ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *-*) for ((n = ${arg%-*}; n <= ${arg#*-}; n++)); do numbers+=("$n"); done ;;
     *) numbers+=("$arg") ;;
   esac
 done
 # Default: try 1-30; laptops that are off or don't exist are skipped.
-[ ${#numbers[@]} -gt 0 ] || numbers=($(seq 1 30))
+all=""
+[ ${#numbers[@]} -gt 0 ] || { all=yes; mapfile -t numbers < <(seq 1 30); }
 
 # SSH: agent forwarding lets sudo on the laptop check the admin key (no
 # password). Host keys are remembered per laptop name in a separate file.
@@ -92,6 +97,11 @@ fi
 if [ "$mode" != status ] && [ "$mode" != wifi ]; then
   rev=$(git ls-remote "$repo" refs/heads/main | cut -f1)
   echo "Newest version on GitHub: ${rev:0:7}"
+  # Updating all laptops: also make it the release, so laptops that are off
+  # (or not reachable) update themselves at their next start.
+  if [ -n "$all" ]; then
+    git push -q "$repo" "$rev:refs/heads/release" && echo "Release set to ${rev:0:7}"
+  fi
 fi
 
 logdir=$(mktemp -d)
@@ -126,25 +136,25 @@ update_one() {
         echo restarting; sudo systemctl reboot"
       ;;
   esac
-  local out ok try
+  local out ok
   # Up to 3 attempts when the connection itself fails (the network from WSL
   # sometimes drops a connection attempt); then nothing ran on the laptop
   # yet, so trying again is safe.
-  for try in 1 2 3; do
+  for _ in 1 2 3; do
     ok=yes
     out=$(ssh -n -A -o BatchMode=yes -o ConnectTimeout=8 -o LogLevel=ERROR \
       -o HostKeyAlias="$host" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=accept-new \
       "admin@$ip" "$remote" 2>&1) || ok=""
     [ -n "$ok" ] && break
-    echo "$out" | grep -q "^ssh: connect to host" || break
+    grep -q "^ssh: connect to host" <<<"$out" || break
     sleep 3
   done
   if [ -n "$ok" ]; then
     echo "$host  $ip  OK: $(echo "$out" | tail -2 | tr '\n' ' ')"
   else
     echo "$host  $ip  FAILED:"
-    echo "$out" | sed 's/^/      /'
-    if echo "$out" | grep -q "REMOTE HOST IDENTIFICATION HAS CHANGED"; then
+    sed 's/^/      /' <<<"$out"
+    if grep -q "REMOTE HOST IDENTIFICATION HAS CHANGED" <<<"$out"; then
       echo "      (reinstalled? then run: ssh-keygen -R $host -f $known)"
     fi
   fi
