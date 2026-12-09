@@ -5,6 +5,9 @@
 #   cdj-update-all --switch     apply now, without restart (nobody using them!)
 #   cdj-update-all --status     show which version each laptop runs
 #   cdj-update-all 3 5 8-11     only these laptop numbers (default: 1-99)
+#   cdj-update-all r3 --reboot  release r3 instead of the newest version (e.g.
+#                               to go back; lasts until the laptops' next
+#                               start, unless the release is r3 too)
 # The other laptops are reached over SSH with the update key in
 # /var/lib/cdj/fleet_key; that key can only start an update, nothing else.
 export PATH=/run/wrappers/bin:/run/current-system/sw/bin:$PATH
@@ -20,13 +23,15 @@ fi
 
 mode=boot
 numbers=()
+target=""
 for arg in "$@"; do
   case "$arg" in
     --status) mode=status ;;
     --switch) mode=switch ;;
     --reboot) mode=reboot ;;
+    r[0-9]*) target=$arg ;;
     -h|--help)
-      echo "cdj-update-all [--status|--switch|--reboot] [numbers, e.g. 3 5 8-11]"
+      echo "cdj-update-all [--status|--switch|--reboot] [release, e.g. r3] [numbers, e.g. 3 5 8-11]"
       echo "Default: prepare the newest version on all laptops; it starts at their next start."
       exit 0 ;;
     *-*) for ((n = 10#${arg%-*}; n <= 10#${arg#*-}; n++)); do numbers+=("$n"); done ;;
@@ -40,12 +45,19 @@ me=$(hostname)
 key=/var/lib/cdj/fleet_key
 rev=""
 if [ "$mode" != status ]; then
-  rev=$(git ls-remote https://github.com/cdjzele/nix refs/heads/main | cut -f1)
-  if [ -z "$rev" ]; then
-    echo "Cannot reach GitHub; check the network."
-    exit 1
+  if [ -n "$target" ]; then
+    rev=$(git ls-remote https://github.com/cdjzele/nix "refs/tags/$target" | cut -f1)
+    [ -n "$rev" ] || { echo "Release $target not found on GitHub (or no network)."; exit 1; }
+    echo "Version: release $target (${rev:0:7})"
+    echo "Note: at their next start, laptops update to the release on GitHub again."
+  else
+    rev=$(git ls-remote https://github.com/cdjzele/nix refs/heads/main | cut -f1)
+    if [ -z "$rev" ]; then
+      echo "Cannot reach GitHub; check the network."
+      exit 1
+    fi
+    echo "Newest version on GitHub: ${rev:0:7}"
   fi
-  echo "Newest version on GitHub: ${rev:0:7}"
 fi
 case "$mode" in
   status) echo "Looking for laptops (takes about 20 seconds)..." ;;

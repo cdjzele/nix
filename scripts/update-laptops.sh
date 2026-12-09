@@ -9,6 +9,8 @@
 #   scripts/update-laptops.sh --switch       # apply now (nobody using them!)
 #   scripts/update-laptops.sh --reboot       # prepare, then restart them
 #   scripts/update-laptops.sh --wifi FILE    # add Wi-Fi networks (no update)
+#   scripts/update-laptops.sh r3 --reboot    # release r3 instead of the newest
+#                                            # version (e.g. to go back)
 #
 # --wifi: FILE has lines "network name|password" (as cdj-wifi.txt on the
 # CDJ list stick, which new installs get automatically). Keep it off GitHub.
@@ -20,13 +22,15 @@
 # Default ("boot"): download and build the newest version from GitHub; the
 # laptop keeps running the old version and switches at its next start. So it
 # is safe during a lesson (it does use network and CPU for a few minutes).
-# All laptops get exactly the same commit (the newest one on GitHub main).
+# All laptops get exactly the same commit (the newest one on GitHub main, or
+# the release given as rN).
 set -euo pipefail
 
 repo="https://github.com/cdjzele/nix"
 mode=boot
 numbers=()
 wififile=""
+target=""
 while [ $# -gt 0 ]; do
   arg=$1; shift
   case "$arg" in
@@ -34,7 +38,8 @@ while [ $# -gt 0 ]; do
     --status) mode=status ;;
     --switch) mode=switch ;;
     --reboot) mode=reboot ;;
-    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+    r[0-9]*) target=$arg ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *-*) for ((n = ${arg%-*}; n <= ${arg#*-}; n++)); do numbers+=("$n"); done ;;
     *) numbers+=("$arg") ;;
   esac
@@ -95,22 +100,31 @@ if [ "$mode" = wifi ]; then
 fi
 
 if [ "$mode" != status ] && [ "$mode" != wifi ]; then
-  rev=$(git ls-remote "$repo" refs/heads/main | cut -f1)
-  echo "Newest version on GitHub: ${rev:0:7}"
+  tags=$(git ls-remote --tags "$repo" 'refs/tags/r*')
+  if [ -n "$target" ]; then
+    rev=$(awk -v t="refs/tags/$target" '$2 == t { print $1 }' <<<"$tags")
+    [ -n "$rev" ] || { echo "Release $target not found on GitHub."; exit 1; }
+    echo "Version: release $target (${rev:0:7})"
+  else
+    rev=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+    echo "Newest version on GitHub: ${rev:0:7}"
+  fi
   # Updating all laptops: also make it the release, so laptops that are off
-  # (or not reachable) update themselves at their next start.
-  # Each release gets a number: tag rN on GitHub (as the Release button does).
+  # (or not reachable) update themselves at their next start (and laptops
+  # that went back to an older release stay there). Each release gets a
+  # number: tag rN on GitHub (as the Release button does).
   if [ -n "$all" ]; then
     root=$(cd "$(dirname "$0")/.." && pwd)
-    git -C "$root" fetch -q "$repo" main   # the commit must be here to push it
-    tags=$(git ls-remote --tags "$repo" 'refs/tags/r*')
+    git -C "$root" fetch -q --tags "$repo" main   # the commit must be here to push it
     n=$(awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' <<<"$tags" | sort -n | tail -1)
     if [ -z "$n" ]; then
       last=$(sed -n 's|.*refs/tags/r\([0-9][0-9]*\)$|\1|p' <<<"$tags" | sort -n | tail -1)
       n=$(( ${last:-0} + 1 ))
       git -C "$root" push -q "$repo" "$rev:refs/tags/r$n"
     fi
-    git -C "$root" push -q -f "$repo" "$rev:refs/heads/release" && echo "Release $n (${rev:0:7})"
+    git -C "$root" push -q -f "$repo" "$rev:refs/heads/release" && echo "Release set to r$n (${rev:0:7})"
+  elif [ -n "$target" ]; then
+    echo "Note: the release stays as it is; these laptops go back to it at their next start."
   fi
 fi
 
@@ -124,29 +138,13 @@ update_one() {
     return
   fi
   local remote
-  # Shown for every mode: running version, and what starts at next boot.
-  local show='full=$(nixos-version --configuration-revision 2>/dev/null); run=${full:0:7}
-    n=$(awk -v r="$full" "\$1 == r { print \$2 }" /var/lib/cdj-release/current 2>/dev/null)
-    [ -n "$n" ] && run="$run (release $n)"
-    pending=""
-    [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ] && pending=" (new version at next start)"
-    echo "runs ${run:-?}$pending"'
+  # cdj-self-update (on the laptop) shows the version and does the update
+  # (and remembers the release number).
   case "$mode" in
-    status) remote="$show" ;;
+    status) remote="cdj-self-update status" ;;
     wifi) remote="set -e
       $wifi_cmd" ;;
-    *)
-      local op=boot; [ "$mode" = switch ] && op=switch
-      remote="set -e
-        sudo nixos-rebuild $op --flake github:cdjzele/nix/$rev#\$(cat /etc/cdj-config) >/dev/null 2>/tmp/cdj-update.log \
-          || { tail -5 /tmp/cdj-update.log; exit 1; }"
-      [ "$mode" != boot ] && remote="$remote
-        sudo flatpak update -y --noninteractive >/dev/null 2>&1 || true"
-      remote="$remote
-        $show"
-      [ "$mode" = reboot ] && remote="$remote
-        echo restarting; sudo systemctl reboot"
-      ;;
+    *) remote="sudo cdj-self-update $mode $rev" ;;
   esac
   local out ok
   # Up to 3 attempts when the connection itself fails (the network from WSL

@@ -266,8 +266,15 @@ To update all laptops, e.g. before a session:
    shows them too.
 
 A laptop that cannot reach GitHub (no internet) just starts as it was and
-tries again at its next start. Undo a bad release: run the button again
-after fixing `main`, or pick the older version in the boot menu.
+tries again at its next start.
+
+**Going back** to an older release (e.g. r2): press Release and fill in
+`r2` under *version* (or `scripts/update-laptops.sh r2 --reboot`). The
+release then points to r2 again and every laptop returns to it at its next
+start. On one laptop only, for a test: `sudo cdj-self-update switch r2`
+(lasts until its next start, when it follows the release again); `sudo
+cdj-self-update status` shows the release and commit it runs. The boot menu
+also has the last 3 versions.
 
 ### The update script: from a PC on the same network
 
@@ -282,6 +289,7 @@ scripts/update-laptops.sh 3 5 8-11     # ... or only on some laptops
 scripts/update-laptops.sh --switch     # apply right away (nobody working on them!)
 scripts/update-laptops.sh --reboot     # prepare, then restart them
 scripts/update-laptops.sh --wifi FILE  # add the Wi-Fi networks of FILE (see the list stick)
+scripts/update-laptops.sh r2 --reboot  # release r2 instead of the newest version (going back)
 ```
 
 - Without `--switch`/`--reboot` it is safe during a lesson: the laptops
@@ -317,6 +325,7 @@ cdj-update-all              # prepare the newest version on all laptops
 cdj-update-all --reboot     # update, then restart all laptops (this one last)
 cdj-update-all --switch     # apply right away (nobody working on them!)
 cdj-update-all 3 5 8-11     # only some laptops
+cdj-update-all r2 --reboot  # release r2 (until their next start: the release wins)
 ```
 
 It asks for the **admin password** (also from the pupil account). Finding the
@@ -343,7 +352,8 @@ laptops, then copy the new private key to the stick and the laptops.
 - Power button (short press) and Ctrl+Alt+Del show the Leave window (shut
   down, restart, ...) instead of shutting down at once (`powerKeyAction` in
   `modules/desktop.nix`). Holding it 4+ seconds forces the laptop off (BIOS).
-- The bottom bar shows the laptop name and release, e.g. `cdj-zele-08 r3`
+- The bottom bar shows the laptop name and release, e.g. `cdj-zele-08 r3`,
+  `cdj-zele-08 r2 → r3` while updating, `↻` when a restart is needed
   (`versionText` in `modules/desktop.nix`).
 - The web apps open fullscreen, as if F11 was pressed; F11 gives the normal
   window back. Other programs open normally (`cdj-fullscreen` in

@@ -8,6 +8,7 @@
 let
   selfUpdate = pkgs.writeShellApplication {
     name = "cdj-self-update";
+    runtimeInputs = [ pkgs.git pkgs.gawk pkgs.coreutils ];
     text = builtins.readFile ./updates/cdj-self-update.sh;
   };
   updateAll = pkgs.writeShellApplication {

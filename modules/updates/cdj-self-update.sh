@@ -1,32 +1,57 @@
 # Updates THIS laptop (run as root). Used by cdj-update-all, locally and on
-# the other laptops (over SSH with the update key, see updates.nix).
+# the other laptops (over SSH with the update key, see updates.nix), by
+# cdj-boot-update (the release at start) and by hand, e.g. to go back:
 #   cdj-self-update status
-#   cdj-self-update boot|switch|reboot <40-character GitHub commit id>
+#   cdj-self-update boot|switch|reboot <release, e.g. r3, or 40-character commit>
+# Going back on one laptop lasts until its next start: then it updates to the
+# release again (cdj-boot-update). To go back on all laptops, point the
+# release to the older version (Release button with a version, or
+# scripts/update-laptops.sh r3).
 export PATH=/run/wrappers/bin:/run/current-system/sw/bin:$PATH
+repo=https://github.com/cdjzele/nix
+# Release numbers seen by this laptop: "<commit> <number>" per line (the tags
+# rN on GitHub). Used for the bottom bar and the status.
+known=/var/lib/cdj-release/known
 
 mode=${1:-}
 rev=${2:-}
 
+number_of() {
+  awk -v r="$1" '$1 == r { n = $2 } END { if (n != "") print n }' "$known" 2>/dev/null || true
+}
 show() {
-  local full run n pending=""
+  local full n next nfull nn pending=""
   full=$(nixos-version --configuration-revision 2>/dev/null || true)
-  run=${full:0:7}
-  n=$(awk -v r="$full" '$1 == r { print $2 }' /var/lib/cdj-release/current 2>/dev/null || true)
-  [ -n "$n" ] && run="$run (release $n)"
-  if [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
-    pending=" (new version at next start)"
+  n=$(number_of "$full")
+  next=$(readlink -f /nix/var/nix/profiles/system)
+  if [ "$(readlink -f /run/current-system)" != "$next" ]; then
+    nfull=$("$next/sw/bin/nixos-version" --configuration-revision 2>/dev/null || true)
+    nn=$(number_of "$nfull")
+    pending=" (${nn:+r$nn }${nfull:0:7} at next start)"
   fi
-  echo "runs ${run:-?}$pending"
+  echo "runs ${n:+r$n }(${full:0:7})$pending"
 }
 
 case "$mode" in
   status) show; exit 0 ;;
   boot|switch|reboot) ;;
-  *) echo "usage: cdj-self-update status | boot|switch|reboot <commit>"; exit 2 ;;
+  *) echo "usage: cdj-self-update status | boot|switch|reboot <release (e.g. r3) or commit>"; exit 2 ;;
 esac
-if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
-  echo "invalid commit id: $rev"
+n=""
+if [[ "$rev" =~ ^r([0-9]+)$ ]]; then
+  n=${BASH_REMATCH[1]}
+  rev=$(git ls-remote "$repo" "refs/tags/r$n" 2>/dev/null | cut -f1 || true)
+  if [ -z "$rev" ]; then
+    echo "release r$n not found on GitHub"
+    exit 2
+  fi
+elif ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "invalid version: $rev (use e.g. r3, or a 40-character commit id)"
   exit 2
+else
+  # Its release number, if it is a release.
+  n=$(git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
+    | awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' | sort -n | tail -1 || true)
 fi
 
 op=boot
@@ -35,6 +60,10 @@ if ! nixos-rebuild "$op" --flake "github:cdjzele/nix/$rev#$(cat /etc/cdj-config)
     >/var/log/cdj-update.log 2>&1; then
   tail -5 /var/log/cdj-update.log
   exit 1
+fi
+if [ -n "$n" ] && [ "$(number_of "$rev")" != "$n" ]; then
+  install -d -m 755 "$(dirname "$known")"
+  echo "$rev $n" >> "$known"
 fi
 if [ "$mode" != boot ]; then
   flatpak update -y --noninteractive >/dev/null 2>&1 || true

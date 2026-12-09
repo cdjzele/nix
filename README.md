@@ -12,8 +12,9 @@ exactly the same way from this repository, and one button updates them all.
 2. **Start the laptops** about 10 minutes before the session. They connect to
    the Wi-Fi and update themselves when needed ("Laptop wordt bijgewerkt").
 3. Bottom right, next to the clock, each laptop shows its name and release,
-   e.g. **`cdj-zele-08 r3`** (or "bijwerken…" while it updates). All the same
-   number? Then all laptops are up to date.
+   e.g. **`cdj-zele-08 r3`**. While it updates: `cdj-zele-08 r2 → r3`; `↻`
+   means "restart to finish". All the same number? Then all laptops are up
+   to date.
 
 A laptop without internet just starts as it was and tries again next time.
 
@@ -53,7 +54,7 @@ laptop completely.
 | A new laptop has no Wi-Fi | Put `cdj-wifi.txt` on the CDJ stick before installing, or see [Wi-Fi](docs/ADVANCED.md#optional-laptop-list-stick). |
 | Wi-Fi is off on a laptop | Network icon bottom right → enable Wi-Fi (or the Wi-Fi key, e.g. F12 on the EliteBook). |
 | A laptop doesn't update | Check the internet, restart it, and look at the bottom bar. |
-| A release broke something | Fix it, then press Release again. One laptop: pick the older version in the boot menu at start. |
+| A release broke something | Go back: press Release with an older version filled in (e.g. `r2`); the laptops return to it at their next start. Then fix it and release again. |
 
 ## More
 

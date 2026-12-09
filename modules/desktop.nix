@@ -143,23 +143,26 @@ let
   # windows it maximizes them at once and runs cdj-fullscreen, which
   # presses F11 as soon as the window has the keyboard. (Making the window
   # fullscreen through the window manager instead confuses Chrome's F11.)
-  # Shown in the bottom bar (next to the clock): laptop name and version
-  # (release number, or else the GitHub commit), and whether the update at start (cdj-boot-update) is
-  # still busy or a new version waits for a restart.
+  # Shown in the bottom bar (next to the clock), short: the laptop name and
+  # its release number (no commit id: "sudo cdj-self-update status" shows
+  # that), e.g. "cdj-zele-08 r3"; "cdj-zele-08 r2 → r3" while the update at
+  # start (cdj-boot-update) runs; "cdj-zele-08 r3 ↻" when a new version
+  # waits for a restart. Release numbers: see cdj-self-update.
   versionText = pkgs.writeShellScript "cdj-version-text" ''
-    host=$(cat /proc/sys/kernel/hostname)
-    full=$(/run/current-system/sw/bin/nixos-version --configuration-revision 2>/dev/null)
-    rev=''${full:0:7}
-    # Release number (see cdj-boot-update), if this is a release.
-    { read -r r n < /var/lib/cdj-release/current; } 2>/dev/null || true
-    [ -n "$full" ] && [ "''${r:-}" = "$full" ] && [ -n "''${n:-}" ] && rev="r$n"
-    state=""
-    if [ "$(/run/current-system/sw/bin/systemctl is-active cdj-boot-update.service)" = activating ]; then
-      state=" bijwerken…"
+    sw=/run/current-system/sw/bin
+    num() {
+      ${pkgs.gawk}/bin/awk -v r="$1" '$1 == r { n = $2 } END { if (n != "") print "r" n }' \
+        /var/lib/cdj-release/known 2>/dev/null
+    }
+    text="$(cat /proc/sys/kernel/hostname)"
+    n=$(num "$($sw/nixos-version --configuration-revision 2>/dev/null)")
+    [ -n "$n" ] && text="$text $n"
+    if [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
+      text="$text → $(cat /run/cdj-release-target 2>/dev/null)"
     elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
-      state=" herstarten"
+      text="$text ↻"
     fi
-    echo "$host ''${rev:-?}$state"
+    echo "$text"
   '';
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";

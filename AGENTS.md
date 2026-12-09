@@ -96,13 +96,19 @@ with `shellcheck` (e.g. `docker run --rm -v "$PWD":/m:ro koalaman/shellcheck:sta
    --configuration-revision`, `cdj-self-update switch <commit>` (live, with
    Dutch notifications for the pupil). It only needs internet. The Release
    workflow tags each new release `rN` (next number) and moves `release`;
-   the laptop stores `<commit> <N>` in `/var/lib/cdj-release/current`, shown
-   in the bottom bar as `cdj-zele-NN rN`. The service has
-   `restartIfChanged = false` (the switch must not kill it).
+   with a `version` input (e.g. `r3`) it moves `release` back to that tag.
+   `cdj-self-update` accepts `rN` or a commit and appends `<commit> <N>` to
+   `/var/lib/cdj-release/known`; the bottom bar shows `cdj-zele-NN rN` from
+   that (no commit ids on screen), `→ rN` while updating (from
+   `/run/cdj-release-target`), `↻` when the next boot has a newer system.
+   The service has `restartIfChanged = false` (the switch must not kill it).
+   The release always wins: a laptop moved to another version by hand
+   returns to the release at its next start.
 2. **`scripts/update-laptops.sh`** from a PC with the admin SSH key: finds
    laptops via mDNS (`.local`; on WSL through PowerShell, in parallel), SSH
-   with agent forwarding, `nixos-rebuild boot|switch` to the newest `main`.
-   Without laptop numbers it also sets the release (and tag). `--wifi FILE`
+   with agent forwarding, runs `sudo cdj-self-update <mode> <commit>` for the
+   newest `main` (or a release `rN`). Without laptop numbers it also sets
+   the release (and tag). `--wifi FILE`
    adds NetworkManager Wi-Fi profiles.
 3. **`cdj-update-all`** on a laptop: the same over SSH with the restricted
    update key (forced command `cdj-self-update`).

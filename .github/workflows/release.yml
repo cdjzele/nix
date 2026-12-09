@@ -1,13 +1,20 @@
 # "Release" button (GitHub website or app: Actions -> Release -> Run
 # workflow): makes the newest commit on main the next release. It gets a
-# number (tag r1, r2, ...: shown on the laptops as "versie N") and the
+# number (tag r1, r2, ...: shown on the laptops as "cdj-zele-NN rN") and the
 # "release" branch points to it. Every laptop updates itself to the release
 # at its next start (cdj-boot-update, see modules/updates.nix), so this is
 # the way to update all laptops from a phone, e.g. before a session: press
 # the button, then start the laptops.
+# Going back: fill in an older release (e.g. r3) in "version": the release
+# then points to that one again (no new number).
 name: Release
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Go back to an older release, e.g. r3 (leave empty for the newest version)"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -18,7 +25,20 @@ jobs:
         with:
           ref: main
           fetch-depth: 0   # with all tags
-      - run: |
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            case "$VERSION" in
+              r[0-9]*) ;;
+              *) echo "::error::version must look like r3"; exit 1 ;;
+            esac
+            commit=$(git rev-list -n 1 "refs/tags/$VERSION" 2>/dev/null) \
+              || { echo "::error::release $VERSION does not exist"; exit 1; }
+            git push origin "$commit:refs/heads/release" --force
+            echo "Release back to $VERSION: $(git rev-parse --short "$commit") ($(git log -1 --format=%s "$commit"))" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           # Same commit released again: keep its number.
           n=$(git tag --points-at HEAD --list 'r*' | sed 's/^r//' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
           if [ -z "$n" ]; then
@@ -28,4 +48,4 @@ jobs:
             git push origin "r$n"
           fi
           git push origin HEAD:refs/heads/release --force
-          echo "Release $n: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release r$n: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"
