@@ -143,6 +143,20 @@ let
   # windows it maximizes them at once and runs cdj-fullscreen, which
   # presses F11 as soon as the window has the keyboard. (Making the window
   # fullscreen through the window manager instead confuses Chrome's F11.)
+  # Shown in the bottom bar (next to the clock): laptop name and version
+  # (GitHub commit), and whether the update at start (cdj-boot-update) is
+  # still busy or a new version waits for a restart.
+  versionText = pkgs.writeShellScript "cdj-version-text" ''
+    host=$(cat /proc/sys/kernel/hostname)
+    rev=$(/run/current-system/sw/bin/nixos-version --configuration-revision 2>/dev/null | cut -c1-7)
+    state=""
+    if [ "$(/run/current-system/sw/bin/systemctl is-active cdj-boot-update.service)" = activating ]; then
+      state=" · bijwerken…"
+    elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
+      state=" · herstarten om bij te werken"
+    fi
+    echo "$host · ''${rev:-?}$state"
+  '';
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";
     runtimeInputs = [ pkgs.xdotool pkgs.xprop pkgs.gnugrep pkgs.coreutils ];
@@ -312,7 +326,7 @@ in
     panels=panel1
 
     [panel1]
-    plugins=fancymenu,desktopswitch,quicklaunch,taskbar,statusnotifier,tray,mount,volume,worldclock,showdesktop
+    plugins=fancymenu,desktopswitch,quicklaunch,taskbar,statusnotifier,tray,mount,volume,version,worldclock,showdesktop
     position=Bottom
     desktop=0
     panelSize=44
@@ -341,6 +355,14 @@ in
 
     [mount]
     type=mount
+
+    [version]
+    type=customcommand
+    alignment=Right
+    command=${versionText}
+    runWithBash=false
+    repeat=true
+    repeatTimer=10
 
     [worldclock]
     type=worldclock
