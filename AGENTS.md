@@ -11,7 +11,8 @@ A NixOS flake for the CoderDojo Zele classroom laptops (children aged about
 7–16). One configuration per laptop number and model:
 `nixosConfigurations.cdj-zele-NN-<model>` (NN = 01–99), models
 `hp-elitebook-840-g1` (128 GB SSD, 1366x768), `hp-probook-650-g5`,
-`dell-latitude-5480` (1920x1080). Hostname `cdj-zele-NN`; `/etc/cdj-config`
+`dell-latitude-5480` (1920x1080), `dell-latitude-e5430` (2012, hard disk,
+4 GB RAM, usually 1366x768). Hostname `cdj-zele-NN`; `/etc/cdj-config`
 on each laptop holds its configuration name.
 
 - Pupil account `ninja`: auto-login (LightDM), no password, no sudo.

@@ -14,6 +14,7 @@ Lubuntu reference laptop. The install script detects the model itself:
 | HP EliteBook 840 G1 | `hp-elitebook-840-g1` |
 | HP ProBook 650 G5 | `hp-probook-650-g5` |
 | Dell Latitude 5480 | `dell-latitude-5480` |
+| Dell Latitude E5430 (old, hard disk, 4 GB) | `dell-latitude-e5430` |
 
 Each laptop gets a number (1–99) at install time and is then called
 `cdj-zele-NN` (e.g. `cdj-zele-08`). Any number works with any model; just
@@ -34,7 +35,7 @@ All laptops boot with **UEFI**.
 | TurboWarp | Flathub `org.turbowarp.TurboWarp` |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
-| Bluetooth | BlueZ + blueman; Dell, ProBook: built-in; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
+| Bluetooth | BlueZ + blueman; Dell 5480, ProBook: built-in; Dell E5430: built-in on some, else a USB dongle; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
 | Updates | only when the admin decides: `scripts/update-laptops.sh`, or the "Release" button on GitHub (laptops update to the release at their next start) |
 
 ## Layout
@@ -43,7 +44,8 @@ All laptops boot with **UEFI**.
 flake.nix                       models (one configuration each)
 hardware/hp-elitebook-840-g1.nix
 hardware/hp-probook-650-g5.nix
-hardware/dell-latitude-5480.nix per-model kernel modules
+hardware/dell-latitude-5480.nix
+hardware/dell-latitude-e5430.nix per-model kernel modules
 modules/boot.nix                UEFI boot (systemd-boot), disks by label
 modules/base.nix               locale, network, nix, ssh
 modules/users.nix              admin + ninja (pupil)
@@ -72,7 +74,7 @@ installer/start.sh             its start script: network, number, list stick
    docker run --rm -v "$PWD":/src -w /src nixos/nix sh -c '
      git config --global --add safe.directory /src
      nix --extra-experimental-features "nix-command flakes" flake lock
-     for m in hp-elitebook-840-g1 hp-probook-650-g5 dell-latitude-5480; do
+     for m in hp-elitebook-840-g1 hp-probook-650-g5 dell-latitude-5480 dell-latitude-e5430; do
        nix --extra-experimental-features "nix-command flakes" eval --raw \
          ".#nixosConfigurations.cdj-zele-01-$m.config.system.build.toplevel.drvPath"; echo
      done

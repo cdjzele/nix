@@ -18,6 +18,7 @@
         hp-elitebook-840-g1 = ./hardware/hp-elitebook-840-g1.nix;
         hp-probook-650-g5   = ./hardware/hp-probook-650-g5.nix;
         dell-latitude-5480  = ./hardware/dell-latitude-5480.nix;
+        dell-latitude-e5430 = ./hardware/dell-latitude-e5430.nix;
       };
 
       # Laptop numbers 01..99, hostname cdj-zele-NN.
@@ -56,7 +57,7 @@
 
     in
     {
-      # One configuration per laptop number and model (3 x 99). Nix only
+      # One configuration per laptop number and model (4 x 99). Nix only
       # evaluates the one that is asked for, so this costs nothing.
       nixosConfigurations = lib.listToAttrs
         (lib.concatMap (model: map (mkLaptop model) numbers) (lib.attrNames models))

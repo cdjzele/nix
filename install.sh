@@ -26,6 +26,7 @@ case "${CDJ_MODEL:-$product}" in
   *"EliteBook 840 G1"*|hp-elitebook-840-g1) model=hp-elitebook-840-g1 ;;
   *"ProBook 650 G5"*|hp-probook-650-g5)     model=hp-probook-650-g5 ;;
   *"Latitude 5480"*|dell-latitude-5480)     model=dell-latitude-5480 ;;
+  *"Latitude E5430"*|dell-latitude-e5430)   model=dell-latitude-e5430 ;;
   *)
     echo "Unknown laptop model: '$product'."
     echo "Add it in hardware/, flake.nix and install.sh first."
