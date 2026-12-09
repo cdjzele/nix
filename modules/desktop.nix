@@ -486,6 +486,9 @@ in
       if [ "$h" -lt 900 ]; then
         sed -i 's/^panelSize=44$/panelSize=36/; s/^iconSize=32$/iconSize=24/' /home/ninja/.config/lxqt/panel.conf
         sed -i 's/^font="Sans,11,/font="Sans,10,/' /home/ninja/.config/lxqt/lxqt.conf
+        # All desktop programs' text 20% smaller (Xft.dpi; Chrome never goes
+        # below 100%, so the web apps stay as they are).
+        sed -i 's/^dpi=96$/dpi=77/' /home/ninja/.config/lxqt/session.conf
         install -d -o ninja -g users /home/ninja/.config/xfce4 /home/ninja/.config/xfce4/xfconf $xfwm
         install -m 644 -o ninja -g users /etc/cdj/xfwm4-small.xml $xfwm/xfwm4.xml
       else
@@ -508,6 +511,11 @@ in
       install -d -o ninja -g users /home/ninja/.config/pcmanfm-qt $pcm
       CDJ_SCREEN=$size ${pkgs.bash}/bin/bash ${./desktop-layout.sh} /etc/cdj/pcmanfm-settings.conf $pcm \
         ${fileNames desktopColumn} -- ${fileNames desktopRow}
+      # Small screens (dpi 77, above): the icon names keep their pixel size
+      # (11 pt at 96 dpi = 13.7 pt at 77 dpi), as desktop-layout.sh expects.
+      if [ "$h" -lt 900 ]; then
+        sed -i 's/^Font="Sans,11,/Font="Sans,13.7,/' $pcm/settings.conf
+      fi
       chown ninja:users $pcm/settings.conf $pcm/desktop-items-0.conf
 
       # Zed: AI features and telemetry off.
