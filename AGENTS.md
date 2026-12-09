@@ -103,7 +103,9 @@ with `shellcheck` (e.g. `docker run --rm -v "$PWD":/m:ro koalaman/shellcheck:sta
    that (no commit ids on screen), `→ rN` while updating (from
    `/run/cdj-release-target`), `↻` when the next boot has a newer system.
    The service has `restartIfChanged = false` (the switch must not kill it).
-   New installs (`install.sh`) take the release too (`CDJ_REF` overrides).
+   New installs (`install.sh`) take the release too (`CDJ_REF` overrides),
+   pinned to its commit, and write its number to `known` (curl on GitHub's
+   `info/refs`: the stick has no git).
    A version that is not a release shows as `cdj-zele-NN test`.
    The release always wins: a laptop moved to another version by hand
    returns to the release at its next start.

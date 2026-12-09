@@ -17,7 +17,26 @@ main() {
 # The release (the version all laptops run, see docs/ADVANCED.md), so a new
 # laptop matches the others and shows its release number. CDJ_REF=main (or a
 # commit) installs another version, e.g. for testing.
-flake="github:cdjzele/nix/${CDJ_REF:-release}"
+ref=${CDJ_REF:-release}
+# Look up its commit and release number (tag rN) now, so the new laptop
+# writes its number down (as cdj-self-update does) and shows "cdj-zele-NN
+# rN" from the first start, also without internet. Without this it showed
+# "test" until the first update check. Plain curl (the stick has no git):
+# GitHub's list of branches and tags.
+refs=$(curl -fsSL --max-time 30 "https://github.com/cdjzele/nix.git/info/refs?service=git-upload-pack" \
+  | grep -ao '[0-9a-f]\{40\} refs/[A-Za-z0-9._/-]*' || true)
+if [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+  rev=$ref
+else
+  rev=$(awk -v r="$ref" '$2 == "refs/heads/" r || $2 == "refs/tags/" r { print $1; exit }' <<<"$refs")
+fi
+relnr=""
+if [ -n "$rev" ]; then
+  relnr=$(awk -v r="$rev" '$1 == r && $2 ~ /^refs\/tags\/r[0-9]+$/ { sub("refs/tags/r", "", $2); print $2 }' <<<"$refs" \
+    | sort -n | tail -1)
+  ref=$rev   # install exactly that commit, even if the release moves meanwhile
+fi
+flake="github:cdjzele/nix/$ref"
 usage="usage: install.sh <laptop number 1-99> [disk]"
 
 # Model -> configuration cdj-zele-NN-<model> in flake.nix.
@@ -91,6 +110,13 @@ mount -o umask=077 /dev/disk/by-label/BOOT /mnt/boot
 
 nixos-install --flake "${flake}#${host}-${model}" --no-root-passwd \
   --option experimental-features "nix-command flakes"
+
+# Its release number, for the bottom bar (see above and cdj-self-update).
+if [ -n "$relnr" ]; then
+  install -D -m 644 /dev/null /mnt/var/lib/cdj-release/known
+  echo "$rev $relnr" >/mnt/var/lib/cdj-release/known
+  echo "Release: r$relnr"
+fi
 
 # Update key (for cdj-update-all), if the CDJ list stick has it; never
 # stored in the repository.
