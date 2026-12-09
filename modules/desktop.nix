@@ -167,8 +167,14 @@ let
     n=$(num "$($sw/nixos-version --configuration-revision 2>/dev/null)")
     # Not a release (e.g. a version put on by hand for testing): "test".
     if [ -n "$n" ]; then text="$text $n"; else text="$text test"; fi
-    if [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
-      text="$text → $(cat /run/cdj-release-target 2>/dev/null)"
+    # "→ rN" only while it really moves to another version: the update
+    # service also runs while it waits for the internet (no target yet), and
+    # after the new version is on while TurboWarp (Flatpak) updates; that
+    # showed "→" alone, or "r8 → r8".
+    t=$(cat /run/cdj-release-target 2>/dev/null)
+    if [ -n "$t" ] && [ "$t" != "$n" ] && \
+        [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
+      text="$text → $t"
     elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
       text="$text ↻"
     fi
