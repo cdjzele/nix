@@ -147,7 +147,8 @@ let
   # its release number (no commit id: "sudo cdj-self-update status" shows
   # that), e.g. "cdj-zele-08 r3"; "cdj-zele-08 r2 → r3" while the update at
   # start (cdj-boot-update) runs; "cdj-zele-08 r3 ↻" when a new version
-  # waits for a restart. Release numbers: see cdj-self-update.
+  # waits for a restart; "cdj-zele-08 test" when it runs a version that is
+  # not a release. Release numbers: see cdj-self-update.
   versionText = pkgs.writeShellScript "cdj-version-text" ''
     sw=/run/current-system/sw/bin
     num() {
@@ -156,7 +157,8 @@ let
     }
     text="$(cat /proc/sys/kernel/hostname)"
     n=$(num "$($sw/nixos-version --configuration-revision 2>/dev/null)")
-    [ -n "$n" ] && text="$text $n"
+    # Not a release (e.g. a version put on by hand for testing): "test".
+    if [ -n "$n" ]; then text="$text $n"; else text="$text test"; fi
     if [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
       text="$text → $(cat /run/cdj-release-target 2>/dev/null)"
     elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
@@ -534,6 +536,11 @@ in
       # Power button: shut down after "Ja" (see powerKeyAction above).
       if ! grep -qs '^Exec=lxqt-leave, --shutdown$' $keys; then
         printf '\n[XF86PowerOff.1002]\nComment=Shut down (asks first)\nEnabled=true\nExec=lxqt-leave, --shutdown\n' >> $keys
+        chown ninja:users $keys
+      fi
+      # Ctrl+Alt+T: a terminal (as on Lubuntu; LXQt has no default for it).
+      if ! grep -qs '^\[Control%2BAlt%2BT\.' $keys; then
+        printf '\n[Control%%2BAlt%%2BT.1003]\nComment=Terminal\nEnabled=true\nExec=qterminal\n' >> $keys
         chown ninja:users $keys
       fi
       # Ctrl+Alt+Del: the Leave window (shut down, restart, ...).

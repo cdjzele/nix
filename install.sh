@@ -14,7 +14,10 @@ set -euo pipefail
 # script is piped from curl and the download breaks off halfway, nothing runs.
 main() {
 
-flake="github:cdjzele/nix"
+# The release (the version all laptops run, see docs/ADVANCED.md), so a new
+# laptop matches the others and shows its release number. CDJ_REF=main (or a
+# commit) installs another version, e.g. for testing.
+flake="github:cdjzele/nix/${CDJ_REF:-release}"
 usage="usage: install.sh <laptop number 1-99> [disk]"
 
 # Model -> configuration cdj-zele-NN-<model> in flake.nix.

@@ -103,7 +103,9 @@ asks for the laptop number.
    This erases the stick. (Ventoy is not recommended: see the laptop list below.)
 
 The stick only contains the installer. The laptop configuration itself is
-always downloaded fresh from GitHub, so the stick does not need to be rebuilt
+always downloaded fresh from GitHub (the release, the version the other
+laptops run; `CDJ_REF=main` before `install.sh` takes the newest `main`
+instead), so the stick does not need to be rebuilt
 after a change, only after a NixOS release upgrade.
 
 ### Optional: laptop list stick
