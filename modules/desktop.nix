@@ -64,6 +64,10 @@ let
   # login, and Flathub installs TurboWarp a few minutes after the first
   # start. Same file names as Chrome's and Flatpak's own launchers, so the
   # menu shows each app once. Icons: assets/icons, copied from a laptop.
+  # The Exec line of a web app's launcher. The start page is quoted: "?" (as
+  # in ?classroom=2) is a reserved character in desktop files.
+  webAppExec = a: "Exec=${webAppLauncher} ${a.id} ${a.url}"
+    + lib.optionalString (a ? start) " \"${a.start}\"";
   launcherFiles = pkgs.symlinkJoin {
     name = "cdj-launchers";
     paths = map (a: pkgs.writeTextDir "share/applications/${webAppFile a}" ''
@@ -72,7 +76,7 @@ let
       Type=Application
       Terminal=false
       Name=${a.name}
-      Exec=${webAppLauncher} ${a.id} ${a.url} ${a.start or ""}
+      ${webAppExec a}
       Icon=${../assets/icons + "/${a.id}.png"}
       StartupWMClass=crx_${a.id}
     '') webApps ++ map (a: pkgs.writeTextDir "share/applications/${siteAppFile a}" ''
@@ -137,7 +141,7 @@ let
   # Also its start command: ours, so the app opens on its start page
   # ("start" in web-apps.nix) and works before Chrome has installed it.
   webAppNames = pkgs.writeShellScript "cdj-webapp-names" (lib.concatMapStrings (a:
-    let exec = "Exec=${webAppLauncher} ${a.id} ${a.url} ${a.start or ""}"; in ''
+    let exec = webAppExec a; in ''
     f=/home/ninja/.local/share/applications/${webAppFile a}
     if [ -f "$f" ] && ! grep -qx 'Name=${a.name}' "$f"; then
       sed -i 's/^Name=.*/Name=${a.name}/' "$f"
