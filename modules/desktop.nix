@@ -152,14 +152,14 @@ let
     rev=''${full:0:7}
     # Release number (see cdj-boot-update), if this is a release.
     { read -r r n < /var/lib/cdj-release/current; } 2>/dev/null || true
-    [ -n "$full" ] && [ "''${r:-}" = "$full" ] && [ -n "''${n:-}" ] && rev="versie $n"
+    [ -n "$full" ] && [ "''${r:-}" = "$full" ] && [ -n "''${n:-}" ] && rev="r$n"
     state=""
     if [ "$(/run/current-system/sw/bin/systemctl is-active cdj-boot-update.service)" = activating ]; then
-      state=" · bijwerken…"
+      state=" bijwerken…"
     elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
-      state=" · herstarten om bij te werken"
+      state=" herstarten"
     fi
-    echo "$host · ''${rev:-?}$state"
+    echo "$host ''${rev:-?}$state"
   '';
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";

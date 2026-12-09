@@ -252,7 +252,7 @@ To update all laptops, e.g. before a session:
    number (tag `r1`, `r2`, ... on GitHub).
 2. Start the laptops about 10 minutes before the session. "Laptop
    bijgewerkt" appears when one is done. The bottom bar (next to the clock)
-   shows the laptop's name and version, e.g. "cdj-zele-08 · versie 3", or
+   shows the laptop's name and release, e.g. "cdj-zele-08 r3", or
    "bijwerken…" while it updates; `--status` or `cdj-update-all --status`
    shows them too.
 
