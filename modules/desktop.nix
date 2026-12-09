@@ -486,13 +486,16 @@ in
       if [ "$h" -lt 900 ]; then
         sed -i 's/^panelSize=44$/panelSize=36/; s/^iconSize=32$/iconSize=24/' /home/ninja/.config/lxqt/panel.conf
         sed -i 's/^font="Sans,11,/font="Sans,10,/' /home/ninja/.config/lxqt/lxqt.conf
-        # All desktop programs' text 20% smaller (Xft.dpi; Chrome never goes
-        # below 100%, so the web apps stay as they are).
-        sed -i 's/^dpi=96$/dpi=77/' /home/ninja/.config/lxqt/session.conf
+        # All desktop programs' text 20% smaller: Xft.dpi 77 in ~/.Xresources
+        # (loaded by the X session before any program starts; LXQt's own
+        # "dpi" in session.conf is not passed on). Chrome never goes below
+        # 100%, so the web apps stay as they are.
+        echo "Xft.dpi: 77" > /home/ninja/.Xresources
+        chown ninja:users /home/ninja/.Xresources
         install -d -o ninja -g users /home/ninja/.config/xfce4 /home/ninja/.config/xfce4/xfconf $xfwm
         install -m 644 -o ninja -g users /etc/cdj/xfwm4-small.xml $xfwm/xfwm4.xml
       else
-        rm -f $xfwm/xfwm4.xml
+        rm -f $xfwm/xfwm4.xml /home/ninja/.Xresources
       fi
       # Desktop folder (Dutch name; normally made at the first login).
       as_ninja() { ${pkgs.util-linux}/bin/runuser -u ninja -- env HOME=/home/ninja LANG=nl_BE.UTF-8 "$@"; }
