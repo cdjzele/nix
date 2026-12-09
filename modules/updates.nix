@@ -1,4 +1,4 @@
-# Updating all laptops from any laptop: "cdj-update-all" (see the README).
+# Updating all laptops from any laptop: "cdj-update-all" (see docs/ADVANCED.md).
 # Each laptop accepts the update key (its private half is only on the
 # laptops, in /var/lib/cdj/fleet_key, and on the CDJ list stick; never in
 # this repository) for the user "cdjupdate", which can only run

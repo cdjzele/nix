@@ -1,7 +1,7 @@
 # Install USB stick: the NixOS minimal installer, plus
 #  - Belgian AZERTY keyboard on the console
 #  - starts installer/start.sh by itself on the first console (tty1)
-# Build: see "Making the USB stick" in README.md.
+# Build: see "Making the install USB stick" in docs/ADVANCED.md.
 { pkgs, lib, modulesPath, ... }:
 let
   cdj-install = pkgs.writeShellApplication {
