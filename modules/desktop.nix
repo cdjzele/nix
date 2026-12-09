@@ -397,10 +397,13 @@ in
   # lxqt-powermanagement takes over X's own screen timers (sets them to 0)
   # and turns the screen off with "monitorOffCommand", which LXQt does not
   # set by default, so without it the screen never switches off.
-  # Power button (short press): the Leave window (shut down, restart, ...)
-  # instead of shutting down at once (LXQt's default; easy to press by
-  # accident). 6 = LXQt::Power::PowerShowLeaveDialog. Holding it 4+ seconds
-  # still forces the laptop off (BIOS).
+  # Power button (short press): only the question "shut down? Ja/Nee"
+  # (lxqt-leave --shutdown, a global shortcut below) instead of shutting
+  # down at once (LXQt's default; easy to press by accident). The power
+  # manager's own action is "nothing" (-1), and logind ignores the button
+  # (otherwise it shuts down whenever LXQt's power manager does not hold
+  # the button, e.g. before login). Holding it 4+ seconds still forces the
+  # laptop off (BIOS).
   environment.etc."cdj/lxqt-lxqt-powermanagement.conf".text = ''
     [General]
     __userfile__=true
@@ -410,8 +413,9 @@ in
     monitorIdlenessACTime=00:05:00
     monitorIdlenessBatteryTime=00:05:00
     runCheckLevel=1
-    powerKeyAction=6
+    powerKeyAction=-1
   '';
+  services.logind.settings.Login.HandlePowerKey = "ignore";
   environment.etc."cdj/lxqt-power.conf".text = ''
     [General]
     __userfile__=true
@@ -516,7 +520,12 @@ in
         printf '\n[Super_L.1000]\nComment=Show/hide main menu\nEnabled=true\npath=/panel/fancymenu/show_hide\n' >> $keys
         chown ninja:users $keys
       fi
-      # Ctrl+Alt+Del: the Leave window (as the power button).
+      # Power button: shut down after "Ja" (see powerKeyAction above).
+      if ! grep -qs '^Exec=lxqt-leave, --shutdown$' $keys; then
+        printf '\n[XF86PowerOff.1002]\nComment=Shut down (asks first)\nEnabled=true\nExec=lxqt-leave, --shutdown\n' >> $keys
+        chown ninja:users $keys
+      fi
+      # Ctrl+Alt+Del: the Leave window (shut down, restart, ...).
       if ! grep -qs '^\[Control%2BAlt%2BDelete\.' $keys; then
         printf '\n[Control%%2BAlt%%2BDelete.1001]\nComment=Leave\nEnabled=true\nExec=lxqt-leave\n' >> $keys
         chown ninja:users $keys
