@@ -17,12 +17,16 @@ let
   # open an app that is not installed yet, it shows nothing. Then this opens
   # the website in an app window instead, and Chrome finishes the
   # installations in the background meanwhile.
+  # A third argument: the page to open on (see "start" in web-apps.nix);
+  # --app-launch-url-for-shortcuts-menu-item opens an installed app on
+  # another page of its site (tested with ViKiD's /play).
   webAppLauncher = pkgs.writeShellScript "cdj-webapp" ''
-    id=$1 url=$2
+    id=$1 url=$2 start=''${3:-}
     if [ -d "$HOME/.config/google-chrome/Default/Web Applications/Manifest Resources/$id" ]; then
-      exec google-chrome-stable --profile-directory=Default --app-id="$id"
+      exec google-chrome-stable --profile-directory=Default --app-id="$id" \
+        ''${start:+--app-launch-url-for-shortcuts-menu-item="$start"}
     fi
-    exec google-chrome-stable --profile-directory=Default --app="$url"
+    exec google-chrome-stable --profile-directory=Default --app="''${start:-$url}"
   '';
   webAppFile = a: "chrome-${a.id}-Default.desktop";
 
@@ -68,7 +72,7 @@ let
       Type=Application
       Terminal=false
       Name=${a.name}
-      Exec=${webAppLauncher} ${a.id} ${a.url}
+      Exec=${webAppLauncher} ${a.id} ${a.url} ${a.start or ""}
       Icon=${../assets/icons + "/${a.id}.png"}
       StartupWMClass=crx_${a.id}
     '') webApps ++ map (a: pkgs.writeTextDir "share/applications/${siteAppFile a}" ''
@@ -130,19 +134,19 @@ let
   # with the website's title as name, e.g.
   # "scratch.mit.edu/projects/editor/". This puts our names back; it runs
   # whenever that folder changes (systemd path unit below).
-  webAppNames = pkgs.writeShellScript "cdj-webapp-names" (lib.concatMapStrings (a: ''
+  # Also its start command: ours, so the app opens on its start page
+  # ("start" in web-apps.nix) and works before Chrome has installed it.
+  webAppNames = pkgs.writeShellScript "cdj-webapp-names" (lib.concatMapStrings (a:
+    let exec = "Exec=${webAppLauncher} ${a.id} ${a.url} ${a.start or ""}"; in ''
     f=/home/ninja/.local/share/applications/${webAppFile a}
     if [ -f "$f" ] && ! grep -qx 'Name=${a.name}' "$f"; then
       sed -i 's/^Name=.*/Name=${a.name}/' "$f"
     fi
+    if [ -f "$f" ] && ! grep -qxF '${exec}' "$f"; then
+      sed -i '0,/^Exec=/s|^Exec=.*|${exec}|' "$f"
+    fi
   '') webApps);
 
-  # The web apps open fullscreen, as if F11 was pressed (so F11 gives the
-  # normal window back). Other programs open as they want (fullscreen made
-  # them harder to use). devilspie2 sees each new window; for web app
-  # windows it maximizes them at once and runs cdj-fullscreen, which
-  # presses F11 as soon as the window has the keyboard. (Making the window
-  # fullscreen through the window manager instead confuses Chrome's F11.)
   # Shown in the bottom bar (next to the clock), short: the laptop name and
   # its release number (no commit id: "sudo cdj-self-update status" shows
   # that), e.g. "cdj-zele-08 r3"; "cdj-zele-08 r2 → r3" while the update at
@@ -166,6 +170,12 @@ let
     fi
     echo "$text"
   '';
+  # The web apps open fullscreen, as if F11 was pressed (so F11 gives the
+  # normal window back). Other programs open as they want (fullscreen made
+  # them harder to use). devilspie2 sees each new window; for web app
+  # windows it maximizes them at once and runs cdj-fullscreen, which
+  # presses F11 as soon as the window has the keyboard. (Making the window
+  # fullscreen through the window manager instead confuses Chrome's F11.)
   fullscreen = pkgs.writeShellApplication {
     name = "cdj-fullscreen";
     runtimeInputs = [ pkgs.xdotool pkgs.xprop pkgs.gnugrep pkgs.coreutils ];
