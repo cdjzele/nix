@@ -349,9 +349,10 @@ laptops, then copy the new private key to the stick and the laptops.
 ## Notes
 
 - `ninja` has no password and no admin rights; files in its home folder persist.
-- Power button (short press) and Ctrl+Alt+Del show the Leave window (shut
-  down, restart, ...) instead of shutting down at once (`powerKeyAction` in
-  `modules/desktop.nix`). Holding it 4+ seconds forces the laptop off (BIOS).
+- Power button (short press): asks "shut down? Ja/Nee" (`lxqt-leave
+  --shutdown`) instead of shutting down at once; Ctrl+Alt+Del shows the
+  Leave window (shut down, restart, ...). See `powerKeyAction` in
+  `modules/desktop.nix`. Holding it 4+ seconds forces the laptop off (BIOS).
 - The bottom bar shows the laptop name and release, e.g. `cdj-zele-08 r3`,
   `cdj-zele-08 r2 → r3` while updating, `↻` when a restart is needed
   (`versionText` in `modules/desktop.nix`).

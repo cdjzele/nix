@@ -177,8 +177,13 @@ the agent). Useful patterns:
   icons (icon + 72); `desktop-layout.sh` models its row-height logic
   (measured on a Dell). Small screens (< 900 px high) use 48 px icons, a
   36 px panel, smaller fonts and the normal xfwm4 theme.
-- Power button: LXQt's power manager handles it (logind is inhibited);
-  `powerKeyAction=6` shows the Leave window (`LXQt::Power::Action`).
+- Power button: a global shortcut `XF86PowerOff` → `lxqt-leave --shutdown`
+  (only the Ja/Nee question). The power manager's `powerKeyAction=-1`
+  (nothing; 6 would be the Leave window, see `LXQt::Power::Action`), and
+  logind `HandlePowerKey=ignore`: LXQt's inhibitor on the key is not always
+  there (e.g. power manager restarted), and then logind shuts down at once.
+  logind settings only apply after a reboot (not restarted on switch).
+  Simulated keys (`xdotool key XF86PowerOff`) only reach X, not logind.
 - Global shortcuts file: section names are percent-encoded
   (`[Control%2BAlt%2BDelete.1001]`), commands use `Exec=`.
 - Panel text plugin: `customcommand` (keys `command`, `runWithBash`,

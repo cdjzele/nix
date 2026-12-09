@@ -26,8 +26,9 @@ A laptop without internet just starts as it was and tries again next time.
   TurboWarp, Scratch, Delightex; Snap!, MakeCode Arcade and MicroBlocks are in
   the bottom bar and the menu.
 - Web apps open fullscreen. **F11** gives the normal window back.
-- **Power button** (short press) or **Ctrl+Alt+Del**: a window to shut down
-  or restart. Holding the power button 4 seconds forces the laptop off.
+- **Power button** (short press): asks "shut down?" (Ja/Nee).
+  **Ctrl+Alt+Del**: a window to shut down or restart. Holding the power
+  button 4 seconds forces the laptop off.
 - Desktop and settings are reset at every start; saved files stay.
 - Admin work: log out and log in as `admin`.
 
