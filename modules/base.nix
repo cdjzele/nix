@@ -47,6 +47,13 @@
   };
 
   services.printing.enable = true;
+  # No automatic discovery of network printers (cups-browsed): it hung at
+  # every shutdown ("A job is running for CUPS Remote Printer Discovery",
+  # up to 90 s). Printers can still be added by hand.
+  services.printing.browsed.enable = false;
+  # Shutdown waits at most 15 s for a service that does not stop (default
+  # 90 s), so a hanging service never keeps a laptop on for long.
+  systemd.settings.Manager.DefaultTimeoutStopSec = "15s";
 
   # Announce the hostname on the local network, so laptops can be reached
   # as cdj-zele-08.local (e.g. ssh admin@cdj-zele-08.local) without DNS setup.
