@@ -72,5 +72,5 @@ show
 if [ "$mode" = reboot ]; then
   echo "restarting"
   # In a few seconds, so this answer still reaches the laptop that asked.
-  systemd-run --on-active=5 systemctl reboot >/dev/null
+  systemd-run --on-active=5 systemctl reboot >/dev/null 2>&1
 fi
