@@ -16,18 +16,34 @@
   # (and a PC) over the cable for updates, while the internet keeps going
   # through the Wi-Fi: no router means no gateway on the cable. Useful when
   # the Wi-Fi does not let devices reach each other (guest networks).
-  # Preferred over NetworkManager's own "Wired connection 1".
-  networking.networkmanager.ensureProfiles.profiles.cdj-wired = {
-    connection = {
-      id = "cdj-wired";
-      type = "ethernet";
-      autoconnect-priority = "10";
+  # Two profiles, both preferred over NetworkManager's own "Wired connection
+  # 1": first cdj-wired (router), and when no router answers within 45 s,
+  # cdj-wired-ll (only 169.254.x.x). One profile with ipv4.link-local
+  # "fallback" does not do it: when DHCP times out, NetworkManager fails the
+  # whole connection and removes the 169.254 address again (tested).
+  # cdj-wired is tried once per cable connection (autoconnect-retries), so
+  # the cable moves on to cdj-wired-ll; plugging the cable in again (or a
+  # restart) tries the router again.
+  networking.networkmanager.ensureProfiles.profiles = {
+    cdj-wired = {
+      connection = {
+        id = "cdj-wired";
+        type = "ethernet";
+        autoconnect-priority = "10";
+        autoconnect-retries = "1";
+      };
+      ipv4.method = "auto";
+      ipv6.method = "auto";
     };
-    ipv4 = {
-      method = "auto";
-      link-local = "4";   # fallback (keyfiles want the number)
+    cdj-wired-ll = {
+      connection = {
+        id = "cdj-wired-ll";
+        type = "ethernet";
+        autoconnect-priority = "5";
+      };
+      ipv4.method = "link-local";
+      ipv6.method = "link-local";
     };
-    ipv6.method = "auto";
   };
 
   services.printing.enable = true;

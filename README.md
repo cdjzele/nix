@@ -279,8 +279,8 @@ scripts/update-laptops.sh --wifi FILE  # add the Wi-Fi networks of FILE (see the
   laptop numbers, it also sets the release to that commit, so laptops that
   were off update themselves at their next start.
 - On a plain switch (no router), the laptops give themselves an address on
-  the cable (169.254.x.x, after about a minute) and can be reached over it,
-  while the internet goes through the Wi-Fi (`cdj-wired` in
+  the cable (169.254.x.x, after 45 seconds) and can be reached over it,
+  while the internet goes through the Wi-Fi (`cdj-wired`, `cdj-wired-ll` in
   `modules/base.nix`).
 - Laptops that are off are skipped; run the script again later for those.
   `--status` shows which ones are behind.
