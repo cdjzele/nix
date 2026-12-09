@@ -99,8 +99,18 @@ if [ "$mode" != status ] && [ "$mode" != wifi ]; then
   echo "Newest version on GitHub: ${rev:0:7}"
   # Updating all laptops: also make it the release, so laptops that are off
   # (or not reachable) update themselves at their next start.
+  # Each release gets a number: tag rN on GitHub (as the Release button does).
   if [ -n "$all" ]; then
-    git push -q "$repo" "$rev:refs/heads/release" && echo "Release set to ${rev:0:7}"
+    root=$(cd "$(dirname "$0")/.." && pwd)
+    git -C "$root" fetch -q "$repo" main   # the commit must be here to push it
+    tags=$(git ls-remote --tags "$repo" 'refs/tags/r*')
+    n=$(awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' <<<"$tags" | sort -n | tail -1)
+    if [ -z "$n" ]; then
+      last=$(sed -n 's|.*refs/tags/r\([0-9][0-9]*\)$|\1|p' <<<"$tags" | sort -n | tail -1)
+      n=$(( ${last:-0} + 1 ))
+      git -C "$root" push -q "$repo" "$rev:refs/tags/r$n"
+    fi
+    git -C "$root" push -q -f "$repo" "$rev:refs/heads/release" && echo "Release $n (${rev:0:7})"
   fi
 fi
 
@@ -115,7 +125,9 @@ update_one() {
   fi
   local remote
   # Shown for every mode: running version, and what starts at next boot.
-  local show='run=$(nixos-version --configuration-revision 2>/dev/null | cut -c1-7)
+  local show='full=$(nixos-version --configuration-revision 2>/dev/null); run=${full:0:7}
+    n=$(awk -v r="$full" "\$1 == r { print \$2 }" /var/lib/cdj-release/current 2>/dev/null)
+    [ -n "$n" ] && run="$run (release $n)"
     pending=""
     [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ] && pending=" (new version at next start)"
     echo "runs ${run:-?}$pending"'

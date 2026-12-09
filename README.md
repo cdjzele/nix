@@ -248,10 +248,13 @@ To update all laptops, e.g. before a session:
 
 1. Set the release to the newest version: on GitHub (website or app):
    **Actions → Release → Run workflow**. (`scripts/update-laptops.sh` also
-   does this when it updates all laptops.)
+   does this when it updates all laptops.) Each release gets the next
+   number (tag `r1`, `r2`, ... on GitHub).
 2. Start the laptops about 10 minutes before the session. "Laptop
-   bijgewerkt" appears when one is done; `--status` or `cdj-update-all
-   --status` shows the versions.
+   bijgewerkt" appears when one is done. The bottom bar (next to the clock)
+   shows the laptop's name and version, e.g. "cdj-zele-08 · versie 3", or
+   "bijwerken…" while it updates; `--status` or `cdj-update-all --status`
+   shows them too.
 
 A laptop that cannot reach GitHub (no internet) just starts as it was and
 tries again at its next start. Undo a bad release: run the button again

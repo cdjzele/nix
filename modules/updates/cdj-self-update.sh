@@ -8,8 +8,11 @@ mode=${1:-}
 rev=${2:-}
 
 show() {
-  local run pending=""
-  run=$(nixos-version --configuration-revision 2>/dev/null | cut -c1-7)
+  local full run n pending=""
+  full=$(nixos-version --configuration-revision 2>/dev/null || true)
+  run=${full:0:7}
+  n=$(awk -v r="$full" '$1 == r { print $2 }' /var/lib/cdj-release/current 2>/dev/null || true)
+  [ -n "$n" ] && run="$run (release $n)"
   if [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
     pending=" (new version at next start)"
   fi

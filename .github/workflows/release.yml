@@ -1,8 +1,10 @@
 # "Release" button (GitHub website or app: Actions -> Release -> Run
-# workflow): sets the "release" branch to the newest commit on main. Every
-# laptop updates itself to the release at its next start (cdj-boot-update,
-# see modules/updates.nix), so this is the way to update all laptops from a
-# phone, e.g. before a session: press the button, then start the laptops.
+# workflow): makes the newest commit on main the next release. It gets a
+# number (tag r1, r2, ...: shown on the laptops as "versie N") and the
+# "release" branch points to it. Every laptop updates itself to the release
+# at its next start (cdj-boot-update, see modules/updates.nix), so this is
+# the way to update all laptops from a phone, e.g. before a session: press
+# the button, then start the laptops.
 name: Release
 on:
   workflow_dispatch:
@@ -15,6 +17,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0   # with all tags
       - run: |
+          # Same commit released again: keep its number.
+          n=$(git tag --points-at HEAD --list 'r*' | sed 's/^r//' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          if [ -z "$n" ]; then
+            last=$(git tag --list 'r*' | sed 's/^r//' | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+            n=$(( ${last:-0} + 1 ))
+            git tag "r$n"
+            git push origin "r$n"
+          fi
           git push origin HEAD:refs/heads/release --force
-          echo "Release: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release $n: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))" >> "$GITHUB_STEP_SUMMARY"

@@ -144,11 +144,15 @@ let
   # presses F11 as soon as the window has the keyboard. (Making the window
   # fullscreen through the window manager instead confuses Chrome's F11.)
   # Shown in the bottom bar (next to the clock): laptop name and version
-  # (GitHub commit), and whether the update at start (cdj-boot-update) is
+  # (release number, or else the GitHub commit), and whether the update at start (cdj-boot-update) is
   # still busy or a new version waits for a restart.
   versionText = pkgs.writeShellScript "cdj-version-text" ''
     host=$(cat /proc/sys/kernel/hostname)
-    rev=$(/run/current-system/sw/bin/nixos-version --configuration-revision 2>/dev/null | cut -c1-7)
+    full=$(/run/current-system/sw/bin/nixos-version --configuration-revision 2>/dev/null)
+    rev=''${full:0:7}
+    # Release number (see cdj-boot-update), if this is a release.
+    { read -r r n < /var/lib/cdj-release/current; } 2>/dev/null || true
+    [ -n "$full" ] && [ "''${r:-}" = "$full" ] && [ -n "''${n:-}" ] && rev="versie $n"
     state=""
     if [ "$(/run/current-system/sw/bin/systemctl is-active cdj-boot-update.service)" = activating ]; then
       state=" · bijwerken…"

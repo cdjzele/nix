@@ -16,9 +16,20 @@ if [ -z "$rev" ]; then
   echo "GitHub not reachable (or no release branch); no update"
   exit 0
 fi
+# The release number (tag rN on GitHub, set by the Release button), shown
+# in the bottom bar and by --status: /var/lib/cdj-release/current holds
+# "<commit> <number>" of the last release this laptop ran.
+n=$(git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
+  | awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' | sort -n | tail -1) || true
+remember() {
+  [ -n "$n" ] || return 0
+  install -d -m 755 /var/lib/cdj-release
+  echo "$rev $n" > /var/lib/cdj-release/current
+}
 cur=$(nixos-version --configuration-revision 2>/dev/null || true)
 if [ "$rev" = "$cur" ]; then
-  echo "runs the release (${rev:0:7})"
+  echo "runs the release ${n:-?} (${rev:0:7})"
+  remember
   exit 0
 fi
 
@@ -30,10 +41,11 @@ say() {
   runuser -u ninja -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
     notify-send -i system-software-update "$@" || true
 }
-echo "updating ${cur:0:7} -> ${rev:0:7}"
-say -t 15000 "Laptop wordt bijgewerkt" "Dit duurt enkele minuten. Je kan gewoon verder werken, maar zet de laptop niet uit."
+echo "updating ${cur:0:7} -> ${rev:0:7} (release ${n:-?})"
+say -t 15000 "Laptop wordt bijgewerkt${n:+ naar versie $n}" "Dit duurt enkele minuten. Je kan gewoon verder werken, maar zet de laptop niet uit."
 if cdj-self-update switch "$rev"; then
-  say -t 15000 "Laptop bijgewerkt" "Herstart de laptop wanneer het past, dan is alles bijgewerkt."
+  remember
+  say -t 15000 "Laptop bijgewerkt${n:+ naar versie $n}" "Herstart de laptop wanneer het past, dan is alles bijgewerkt."
 else
   say -t 15000 "Bijwerken mislukt" "Geen probleem: de laptop werkt zoals voordien en probeert het opnieuw bij de volgende start."
   exit 1
