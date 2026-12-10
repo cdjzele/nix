@@ -68,6 +68,17 @@ let
   # in ?classroom=2) is a reserved character in desktop files.
   webAppExec = a: "Exec=${webAppLauncher} ${a.id} ${a.url}"
     + lib.optionalString (a ? start) " \"${a.start}\"";
+  # TurboWarp comes from Flathub a few minutes after a laptop's first start
+  # (about 5 minutes on a Dell E5430 with a hard disk). Before that, a click
+  # on its icon did nothing at all; now it says so (in Dutch).
+  turboWarpLauncher = pkgs.writeShellScript "cdj-turbowarp" ''
+    if flatpak info org.turbowarp.TurboWarp >/dev/null 2>&1; then
+      exec flatpak run org.turbowarp.TurboWarp "$@"
+    fi
+    exec ${pkgs.libnotify}/bin/notify-send -a TurboWarp -i dialog-information -t 10000 \
+      "TurboWarp wordt nog geïnstalleerd" \
+      "Dat gebeurt vanzelf na de eerste start van de laptop. Probeer het over enkele minuten opnieuw."
+  '';
   launcherFiles = pkgs.symlinkJoin {
     name = "cdj-launchers";
     paths = map (a: pkgs.writeTextDir "share/applications/${webAppFile a}" ''
@@ -97,7 +108,7 @@ let
         Terminal=false
         Name=TurboWarp
         Comment=Scratch with a compiler, dark mode and addons
-        Exec=flatpak run org.turbowarp.TurboWarp %U
+        Exec=${turboWarpLauncher} %U
         Icon=${../assets/icons/turbowarp.png}
         StartupWMClass=turbowarp-desktop
         MimeType=application/x.scratch.sb3;application/x.scratch.sb2;application/x.scratch.sb;
