@@ -46,6 +46,7 @@ let
       settings = { user-prefs = builtins.toJSON { locale = "nl"; }; }; }
   ];
   siteAppFile = a: "cdj-${a.key}.desktop";
+  microBlocks = lib.findFirst (a: a.key == "microblocks") null siteApps;
   # Their settings (Dutch, Snap! at 125%), preset in Chrome at login: these
   # sites keep them in the browser (localStorage). See site-settings.py.
   siteSettings = pkgs.writeText "cdj-site-settings.json" (builtins.toJSON
@@ -120,8 +121,11 @@ let
     "google-chrome.desktop"
     "pcmanfm-qt.desktop"
   ] ++ map webAppFile webApps ++ [
+    (siteAppFile microBlocks)
+  ] ++ map siteAppFile (lib.filter (a: a != microBlocks) siteApps) ++ [
+    # TurboWarp: Scratch without internet (Snap! is the better "advanced
+    # Scratch", but needs internet), so not on the desktop any more.
     "org.turbowarp.TurboWarp.desktop"
-  ] ++ map siteAppFile siteApps ++ [
     "dev.zed.Zed.desktop"
   ]);
   # Desktop icons: under the computer/network/home/trash column, and in one
@@ -139,7 +143,7 @@ let
     (webAppIcon 4)  # ViKiD
     (webAppIcon 0)  # SPIKE
     (webAppIcon 1)  # MakeCode
-    { file = "org.turbowarp.TurboWarp.desktop"; from = "org.turbowarp.TurboWarp.desktop"; }
+    { file = siteAppFile microBlocks; from = siteAppFile microBlocks; }
     (webAppIcon 2)  # Scratch
     (webAppIcon 3)  # Delightex
   ];
@@ -538,8 +542,10 @@ in
       ${lib.concatMapStrings (i: ''
         install -m 755 -o ninja -g users ${apps}/${i.from} "$desk/${i.file}"
       '') (desktopColumn ++ desktopRow)}
-      # Older names (Chrome's own desktop shortcuts, older TurboWarp icon).
-      rm -f "$desk"/chrome-*-Default.desktop "$desk/TurboWarp.desktop"
+      # Older names (Chrome's own desktop shortcuts, older TurboWarp icons;
+      # TurboWarp is no longer on the desktop, MicroBlocks took its place).
+      rm -f "$desk"/chrome-*-Default.desktop "$desk/TurboWarp.desktop" \
+        "$desk/org.turbowarp.TurboWarp.desktop"
       ${webAppNames}
       # Desktop: wallpaper, the column and the row of app icons centred
       # under the star (order as arranged on the first laptop).

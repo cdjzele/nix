@@ -23,8 +23,8 @@ A laptop without internet just starts as it was and tries again next time.
 - Pupils are logged in automatically (account `ninja`, no password), in
   Dutch, with a Belgian keyboard.
 - The apps are on the desktop and in the bottom bar: ViKiD, SPIKE, MakeCode,
-  TurboWarp, Scratch, Delightex; Snap!, MakeCode Arcade and MicroBlocks are in
-  the bottom bar and the menu.
+  MicroBlocks, Scratch, Delightex; Snap!, MakeCode Arcade and TurboWarp
+  (Scratch without internet) are in the bottom bar and the menu.
 - Web apps open fullscreen. **F11** gives the normal window back.
 - **Power button** (short press): asks "shut down?" (Ja/Nee).
   **Ctrl+Alt+Del**: a window to shut down or restart. Holding the power

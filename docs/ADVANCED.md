@@ -30,9 +30,9 @@ All laptops boot with **UEFI**.
 | Desktop | LXQt (Papirus icons, xfwm4 with large title bars; one bottom panel as on Lubuntu, slightly larger, with a button for every app; panel reset at every boot; Windows key opens the menu; CoderDojo wallpaper with Chrome and the terminal in the left column and the app icons in a row under the logo — `scripts/make-wallpaper.py`), auto-login as `ninja`, no screen lock, screen off after 5 minutes idle, Dutch (BE), Belgian keyboard |
 | Browser | Google Chrome (not the Chromium snap, which failed SPIKE firmware updates), no Google account needed |
 | Web apps | LEGO SPIKE, MakeCode micro:bit, Scratch, Delightex, ViKiD — force-installed by Chrome policy, with desktop icons (renamed to short names at every boot); ViKiD opens on https://vikid.be/play?classroom=2 (`start` in `modules/web-apps.nix`) |
-| More web apps | Snap!, MakeCode Arcade, MicroBlocks — in the menu and bottom bar only; open in a Chrome app window (`siteApps` in `modules/desktop.nix`). Snap! and MicroBlocks start in Dutch, Snap! at 125% (preset at login, `modules/site-settings.py`) |
+| More web apps | Snap!, MakeCode Arcade, MicroBlocks — Snap! and Arcade in the menu and bottom bar only, MicroBlocks also on the desktop; open in a Chrome app window (`siteApps` in `modules/desktop.nix`). Snap! and MicroBlocks start in Dutch, Snap! at 125% (preset at login, `modules/site-settings.py`) |
 | Zed | Text/code editor (nixpkgs `zed-editor`; needs a Vulkan graphics driver); AI features and telemetry off |
-| TurboWarp | Flathub `org.turbowarp.TurboWarp` |
+| TurboWarp | Flathub `org.turbowarp.TurboWarp`; Scratch that works without internet; menu and bottom bar only |
 | LEGO SPIKE USB | udev rules (serial + DFU firmware update), ModemManager disabled |
 | micro:bit USB | udev rule for WebUSB/WebHID |
 | Bluetooth | BlueZ + blueman; Dell 5480, ProBook: built-in; Dell E5430: built-in on some, else a USB dongle; HP: ASUS BT400 dongle (Broadcom BCM20702 firmware included); Chrome flag `enable-experimental-web-platform-features` for Web Bluetooth |
@@ -235,7 +235,7 @@ laptops are Belgian AZERTY already.)
 
 1. It logs in automatically as `ninja`.
 2. All app icons are on the desktop and in the bottom bar from the first start
-   (Snap!, MakeCode Arcade and MicroBlocks only in the bar and menu).
+   (Snap!, MakeCode Arcade and TurboWarp only in the bar and menu).
    The web apps work right away: until Chrome has installed them (it does so
    in the background while it is open, about a minute), they open as a
    website window. TurboWarp works once Flathub has downloaded it (a few
