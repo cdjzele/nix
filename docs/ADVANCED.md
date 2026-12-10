@@ -178,11 +178,14 @@ the installer runs, so it cannot hold the list.)
    pick the network, then *Quit*.
 4. It shows the laptop model and serial number and asks for the **laptop
    number** (1–99; with the list stick, just press Enter for the proposed one).
-   Number 8 becomes `cdj-zele-08`.
+   Number 8 becomes `cdj-zele-08`. The number is saved on the list stick,
+   the installer copies what it needs from it (update key, Wi-Fi) and then
+   says *"The CDJ stick can be removed now"*: use it for the next laptop
+   while this one installs.
 5. It shows the disk and asks for confirmation: type **YES** (capitals).
    **This erases the whole laptop.**
 6. Wait for the download and install (roughly 10–30 minutes).
-7. When it says *Done*, remove the stick(s) and press Enter to restart.
+7. When it says *Done*, remove the install stick and press Enter to restart.
 8. Put a sticker with the name (`cdj-zele-08`) on the laptop.
 
 If something goes wrong, the installer stops and shows the error; `sudo

@@ -44,7 +44,8 @@ laptop completely.
    on Dell. ProBook starts Windows instead? See
    [the details](docs/ADVANCED.md#installing-a-laptop).)
 3. The installer starts by itself. Press Enter for the proposed number (or
-   type one), and type **YES** to confirm.
+   type one). When it says *"The CDJ stick can be removed now"*, move the CDJ
+   stick to the next laptop. Type **YES** to confirm.
 4. Wait 10–30 minutes. At *Done*, remove the sticks and press Enter.
 5. Put a sticker with the name (e.g. `cdj-zele-08`) on the laptop.
 

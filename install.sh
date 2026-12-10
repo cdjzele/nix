@@ -63,6 +63,22 @@ if [ "${1:-}" = --check ]; then
   exit 0
 fi
 
+# The CDJ list stick (mounted by the install stick's start script, which has
+# already saved this laptop's number on it): copy the two files needed
+# later, then unmount it, so it can be moved to the next laptop right away
+# instead of after the whole installation. Unmounting writes everything to
+# the stick; with only "sync", a stick pulled out during the installation
+# did not have the new number.
+listdir=$(mktemp -d)
+if mountpoint -q /run/cdj-list; then
+  for f in cdj-fleet-key cdj-wifi.txt; do
+    if [ -f "/run/cdj-list/$f" ]; then cp "/run/cdj-list/$f" "$listdir/"; fi
+  done
+  if umount /run/cdj-list; then
+    printf '\n\e[1m%s\e[0m\n' "The CDJ stick can be removed now (use it for the next laptop)."
+  fi
+fi
+
 # Laptop number -> cdj-zele-NN (also accepts "08" or "cdj-zele-08").
 nr="${1:?$usage}"
 nr="${nr#cdj-zele-}"
@@ -120,17 +136,16 @@ fi
 
 # Update key (for cdj-update-all), if the CDJ list stick has it; never
 # stored in the repository.
-for key in /run/cdj-list/cdj-fleet-key; do
-  if [ -f "$key" ]; then
-    install -D -m 600 "$key" /mnt/var/lib/cdj/fleet_key
-    echo "Update key installed."
-  fi
-done
+key=$listdir/cdj-fleet-key
+if [ -f "$key" ]; then
+  install -D -m 600 "$key" /mnt/var/lib/cdj/fleet_key
+  echo "Update key installed."
+fi
 
 # Wi-Fi networks (e.g. the library's), if the CDJ list stick has a file
 # cdj-wifi.txt with lines "network name|password" (open network: no "|").
 # Not in the repository: GitHub is public.
-wifi=/run/cdj-list/cdj-wifi.txt
+wifi=$listdir/cdj-wifi.txt
 if [ -f "$wifi" ]; then
   i=0
   while IFS= read -r line || [ -n "$line" ]; do
