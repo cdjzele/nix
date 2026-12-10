@@ -46,6 +46,7 @@ scripts/make-wallpaper.py      makes assets/wallpaper.png
 install.sh                     installs one laptop (run by the installer, or by hand)
 installer/iso.nix, start.sh    the custom install ISO and its start script
 .github/workflows/release.yml  the "Release" button
+.github/workflows/update-nixpkgs.yml  weekly security updates: flake.lock pull request
 assets/                        wallpaper, app icons (named by Chrome app id or site key)
 ```
 
@@ -117,6 +118,11 @@ with `shellcheck` (e.g. `docker run --rm -v "$PWD":/m:ro koalaman/shellcheck:sta
    adds NetworkManager Wi-Fi profiles.
 3. **`cdj-update-all`** on a laptop: the same over SSH with the restricted
    update key (forced command `cdj-self-update`).
+
+Security updates: the weekly *Update nixpkgs* workflow opens a pull
+request that moves `flake.lock` (only when it builds); the maintainer merges
+it and presses Release. Chrome comes from nixpkgs, so it is only updated
+this way (it never updates itself on NixOS).
 
 ## Testing on real laptops
 

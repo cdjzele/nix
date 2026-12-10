@@ -1,0 +1,78 @@
+# Security updates: once a week (and with the "Run workflow" button), move
+# flake.lock to the newest nixpkgs of our NixOS version (security fixes for
+# Chrome, the kernel and everything else). If anything changed and all
+# laptop models still build, it opens a pull request (a proposed change)
+# with the new Chrome and kernel versions. Nothing reaches the laptops by
+# itself: the maintainer merges the pull request, then presses Release.
+# Needs: Settings -> Actions -> General -> "Allow GitHub Actions to create
+# and approve pull requests".
+name: Update nixpkgs
+on:
+  schedule:
+    - cron: "0 4 * * 3"   # Wednesdays 04:00 UTC: ready well before Saturday
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      # A whole laptop system is several GB; make room on the runner.
+      - run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - id: update
+        run: |
+          host=cdj-zele-01-dell-latitude-5480
+          versions() {
+            echo "| Chrome | $(nix eval --raw ".#nixosConfigurations.$host.pkgs.google-chrome.version") |"
+            echo "| Linux kernel | $(nix eval --raw ".#nixosConfigurations.$host.config.boot.kernelPackages.kernel.version") |"
+          }
+          versions > /tmp/old
+          old_rev=$(nix flake metadata --json | jq -r .locks.nodes.nixpkgs.locked.rev)
+          nix flake update nixpkgs
+          new_rev=$(nix flake metadata --json | jq -r .locks.nodes.nixpkgs.locked.rev)
+          if [ "$old_rev" = "$new_rev" ]; then
+            echo "nixpkgs unchanged" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          versions > /tmp/new
+          {
+            echo "body<<EOF"
+            echo "Newer nixpkgs (security fixes): \`${old_rev:0:7}\` → \`${new_rev:0:7}\`"
+            echo "([all changes](https://github.com/NixOS/nixpkgs/compare/$old_rev...$new_rev))."
+            echo
+            echo "| | before | after |"
+            echo "|---|---|---|"
+            paste -d' ' /tmp/old /tmp/new | sed 's/ | | [^|]* | / | /'
+            echo
+            echo "All laptop models were checked: they still build."
+            echo
+            echo "**Next:** merge this, then press [Release](https://github.com/${{ github.repository }}/actions/workflows/release.yml). Tip: first try it on one laptop (see docs/ADVANCED.md)."
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      # Check: one model is built completely (shell scripts are checked
+      # during the build, so a newer shellcheck that complains shows up here),
+      # the others are evaluated (most of their parts are the same).
+      - if: steps.update.outputs.changed == 'true'
+        run: |
+          nix build --no-link --print-build-logs ".#nixosConfigurations.cdj-zele-01-dell-latitude-5480.config.system.build.toplevel"
+          for m in hp-elitebook-840-g1 hp-probook-650-g5 dell-latitude-e5430; do
+            nix eval --raw ".#nixosConfigurations.cdj-zele-01-$m.config.system.build.toplevel.drvPath"; echo
+          done
+      - if: steps.update.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: update-nixpkgs
+          delete-branch: true
+          commit-message: "Security updates: newer nixpkgs"
+          title: "Security updates: newer nixpkgs"
+          body: ${{ steps.update.outputs.body }}

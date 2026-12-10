@@ -314,9 +314,19 @@ scripts/update-laptops.sh r2 --reboot  # release r2 instead of the newest versio
 - It uses `sudo` on the laptops without a password through the forwarded SSH
   agent (`ssh -A`), so only a PC with the admin key can do this.
 - TurboWarp (Flatpak) is updated with `--switch` or `--reboot`.
-- Update software (Chrome, NixOS): `nix flake update`, commit `flake.lock`,
-  push, then run the script. Without Nix: the Docker command above, with
-  `flake update` instead of `flake lock`.
+- Update software (Chrome, NixOS): normally through the weekly pull request
+  of the *Update nixpkgs* workflow (`.github/workflows/update-nixpkgs.yml`):
+  it moves `flake.lock` to the newest nixpkgs of the `nixos-26.11` branch
+  (security fixes), builds one model and evaluates the others, and opens a
+  pull request with the old and new Chrome and Linux versions. Merge it,
+  then Release. It needs the repository setting *Settings → Actions →
+  General → Allow GitHub Actions to create and approve pull requests*.
+  By hand: `nix flake update`, commit `flake.lock`, push. Without Nix: the
+  Docker command above, with `flake update` instead of `flake lock`.
+- NixOS 26.11 gets security fixes until about the end of June 2027. Before
+  that, move to the next version (27.05): change the `nixos-26.11` branch in
+  `flake.nix`, update, and test on one laptop first (some options may have
+  been renamed).
 - By hand on one laptop (as admin):
   `sudo nixos-rebuild boot --flake github:cdjzele/nix#$(cat /etc/cdj-config)`
 - Something broke? Pick an older generation in the boot menu (shown at start;

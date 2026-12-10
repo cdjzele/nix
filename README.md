@@ -18,6 +18,21 @@ exactly the same way from this repository, and one button updates them all.
 
 A laptop without internet just starts as it was and tries again next time.
 
+## Security updates
+
+The laptops never update by themselves, not even Chrome. Every Wednesday,
+GitHub checks for security updates (Chrome, Linux and everything else). When
+there are any, you get a **pull request** "Security updates: newer nixpkgs"
+(GitHub notifies you; it lists the new Chrome and Linux versions).
+
+1. Open it (GitHub → **Pull requests**) and press **Merge pull request**.
+2. Press **Release** (see above). The laptops update at their next start.
+
+No pull request? Then there was nothing new. Want to check now: Actions →
+[Update nixpkgs](https://github.com/cdjzele/nix/actions/workflows/update-nixpkgs.yml)
+→ **Run workflow**. Merge one at least once a month: Chrome gets security
+fixes every few weeks.
+
 ## On the laptops
 
 - Pupils are logged in automatically (account `ninja`, no password), in
