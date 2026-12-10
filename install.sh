@@ -63,27 +63,41 @@ if [ "${1:-}" = --check ]; then
   exit 0
 fi
 
-# The CDJ list stick (mounted by the install stick's start script, which has
-# already saved this laptop's number on it): copy the two files needed
-# later, then unmount it, so it can be moved to the next laptop right away
-# instead of after the whole installation. Unmounting writes everything to
-# the stick; with only "sync", a stick pulled out during the installation
-# did not have the new number.
-listdir=$(mktemp -d)
-if mountpoint -q /run/cdj-list; then
-  for f in cdj-fleet-key cdj-wifi.txt; do
-    if [ -f "/run/cdj-list/$f" ]; then cp "/run/cdj-list/$f" "$listdir/"; fi
-  done
-  if umount /run/cdj-list; then
-    printf '\n\e[1m%s\e[0m\n' "The CDJ stick can be removed now (use it for the next laptop)."
-  fi
-fi
-
 # Laptop number -> cdj-zele-NN (also accepts "08" or "cdj-zele-08").
 nr="${1:?$usage}"
 nr="${nr#cdj-zele-}"
 [[ "$nr" =~ ^[0-9]{1,2}$ ]] && (( 10#$nr >= 1 )) || { echo "$usage"; exit 1; }
 host=$(printf "cdj-zele-%02d" "$((10#$nr))")
+
+# The CDJ list stick (mounted by the install stick's start script): save
+# this laptop's number on it, copy the two files needed later, then unmount
+# it, so it can be moved to the next laptop right away instead of after the
+# whole installation. Unmounting writes everything to the stick.
+# Saving here too, because install sticks made before 8 Dec 2026 only save
+# the number after the installation (newer ones save it before calling this
+# script; then the line is already there). Those old sticks then write to an
+# empty stand-in file instead (in RAM), so they do not fail at the end.
+listdir=$(mktemp -d)
+list=/run/cdj-list/cdj-laptops.txt
+if mountpoint -q /run/cdj-list; then
+  if [ -f "$list" ]; then
+    serial=$(tr -d ' \n' </sys/class/dmi/id/product_serial 2>/dev/null || true)
+    serial=${serial:-unknown}
+    if ! awk -v s="$serial" -v n="${host#cdj-zele-}" '$1 == n && $2 == s { f = 1 } END { exit !f }' "$list"; then
+      awk -v s="$serial" -v n="${host#cdj-zele-}" '!($2 == s && s != "unknown") && $1 != n' "$list" >"$listdir/list"
+      echo "${host#cdj-zele-} $serial $(tr ' ' '_' <<<"$product") $(date +%F)" >>"$listdir/list"
+      sort -n "$listdir/list" >"$list"
+      echo "Saved in the laptop list: $host"
+    fi
+  fi
+  for f in cdj-fleet-key cdj-wifi.txt; do
+    if [ -f "/run/cdj-list/$f" ]; then cp "/run/cdj-list/$f" "$listdir/"; fi
+  done
+  if umount /run/cdj-list; then
+    touch "$list"   # the stand-in for old install sticks (see above)
+    printf '\n\e[1m%s\e[0m\n' "The CDJ stick can be removed now (use it for the next laptop)."
+  fi
+fi
 
 # Default disk: the only internal (non-removable) disk.
 if [ -n "${2:-}" ]; then
