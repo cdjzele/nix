@@ -104,6 +104,9 @@ with `shellcheck` (e.g. `docker run --rm -v "$PWD":/m:ro koalaman/shellcheck:sta
    that (no commit ids on screen), `→ rN` while updating (from
    `/run/cdj-release-target`), `↻` when the next boot has a newer system.
    The service has `restartIfChanged = false` (the switch must not kill it).
+   GitHub lookups (`git ls-remote`) have `timeout 30`: without it one call
+   could hang on a half-working network, leaving the bar on `→`.
+   `sudo cdj-self-update log` shows what the updates did.
    New installs (`install.sh`) take the release too (`CDJ_REF` overrides),
    pinned to its commit, and write its number to `known` (curl on GitHub's
    `info/refs`: the stick has no git).
@@ -197,6 +200,10 @@ the agent). Useful patterns:
   Simulated keys (`xdotool key XF86PowerOff`) only reach X, not logind.
 - Global shortcuts file: section names are percent-encoded
   (`[Control%2BAlt%2BDelete.1001]`), commands use `Exec=`.
+- No screen locker (ninja has no password): `lock_screen_before_power_actions=false`
+  (session.conf) and `[Screensaver] lock_command=true` (lxqt.conf); otherwise
+  LXQt shows "'xdg-screensaver lock' kan niet worden uitgevoerd" at suspend,
+  shutdown or the Lock button.
 - Panel text plugin: `customcommand` (keys `command`, `runWithBash`,
   `repeat`, `repeatTimer`).
 

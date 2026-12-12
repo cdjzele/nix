@@ -70,7 +70,7 @@ laptop completely.
 |---|---|
 | A new laptop has no Wi-Fi | Put `cdj-wifi.txt` on the CDJ stick before installing, or see [Wi-Fi](docs/ADVANCED.md#optional-laptop-list-stick). |
 | Wi-Fi is off on a laptop | Network icon bottom right → enable Wi-Fi (or the Wi-Fi key, e.g. F12 on the EliteBook). |
-| A laptop doesn't update | Check the internet, restart it, and look at the bottom bar. |
+| A laptop doesn't update, or the bar stays on `→` | Check the internet, restart it, and look at the bottom bar. To see why: log in as `admin`, Ctrl+Alt+T, type `sudo cdj-self-update log`. |
 | A release broke something | Go back: press Release with an older version filled in (e.g. `r2`); the laptops return to it at their next start. Then fix it and release again. |
 
 ## More

@@ -11,10 +11,13 @@ if [ -f /var/lib/cdj-release/current ] && [ ! -f "$known" ]; then
   cp /var/lib/cdj-release/current "$known"
 fi
 
-# Wait (max. 10 minutes) for the internet.
+# Wait (max. 10 minutes) for the internet. Each try at most 30 s: on a
+# network that is connected but does not really work, one "git ls-remote"
+# could hang for a very long time (the bottom bar then showed "r8 →" until a
+# restart).
 rev=""
 for _ in $(seq 60); do
-  rev=$(git ls-remote "$repo" refs/heads/release 2>/dev/null | cut -f1) || true
+  rev=$(timeout 30 git ls-remote "$repo" refs/heads/release 2>/dev/null | cut -f1) || true
   [ -n "$rev" ] && break
   sleep 10
 done
@@ -23,7 +26,7 @@ if [ -z "$rev" ]; then
   exit 0
 fi
 # Its release number (tag rN on GitHub, set by the Release button).
-n=$(git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
+n=$(timeout 30 git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
   | awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' | sort -n | tail -1) || true
 cur=$(nixos-version --configuration-revision 2>/dev/null || true)
 if [ "$rev" = "$cur" ]; then

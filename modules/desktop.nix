@@ -312,11 +312,15 @@ in
 
   # System-wide LXQt defaults in /etc/xdg (used where the LXQt packages ship
   # no default of their own in etc/xdg).
-  # Based on lxqt-session's session.conf, plus the window manager.
+  # Based on lxqt-session's session.conf, plus the window manager, and no
+  # screen lock before suspend (lid closed) or shut down: there is no screen
+  # locker (ninja has no password), so LXQt's "xdg-screensaver lock" failed
+  # with a message box ("'xdg-screensaver lock' kan niet worden uitgevoerd").
   environment.etc."xdg/lxqt/session.conf".text = ''
     [General]
     leave_confirmation=true
     window_manager=xfwm4
+    lock_screen_before_power_actions=false
 
     [Environment]
     GTK_CSD=0
@@ -341,7 +345,9 @@ in
   '';
   programs.nm-applet.enable = true;
 
-  # Based on lxqt-session's lxqt.conf: only the icon theme is changed.
+  # Based on lxqt-session's lxqt.conf: only the icon theme is changed, and
+  # "lock the screen" (e.g. the Lock button in the leave window) does
+  # nothing instead of failing with a message (no screen locker, see above).
   environment.etc."xdg/lxqt/lxqt.conf".text = ''
     [General]
     theme=Clearlooks
@@ -355,6 +361,9 @@ in
     doubleClickInterval=400
     style=Fusion
     wheelScrollLines=3
+
+    [Screensaver]
+    lock_command=${pkgs.coreutils}/bin/true
   '';
 
   # One panel at the bottom, as on Lubuntu (based on lxqt-panel's

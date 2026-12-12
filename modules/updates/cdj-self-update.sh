@@ -2,6 +2,7 @@
 # the other laptops (over SSH with the update key, see updates.nix), by
 # cdj-boot-update (the release at start) and by hand, e.g. to go back:
 #   cdj-self-update status
+#   cdj-self-update log      what the last updates did (as admin: sudo ...)
 #   cdj-self-update boot|switch|reboot <release, e.g. r3, or 40-character commit>
 # Going back on one laptop lasts until its next start: then it updates to the
 # release again (cdj-boot-update). To go back on all laptops, point the
@@ -34,13 +35,19 @@ show() {
 
 case "$mode" in
   status) show; exit 0 ;;
+  log)
+    echo "== Update at start (since this start):"
+    journalctl -b -u cdj-boot-update --no-pager -o short | tail -n 20
+    echo "== Last update (nixos-rebuild), /var/log/cdj-update.log:"
+    tail -n 20 /var/log/cdj-update.log 2>/dev/null || echo "(none yet)"
+    exit 0 ;;
   boot|switch|reboot) ;;
-  *) echo "usage: cdj-self-update status | boot|switch|reboot <release (e.g. r3) or commit>"; exit 2 ;;
+  *) echo "usage: cdj-self-update status | log | boot|switch|reboot <release (e.g. r3) or commit>"; exit 2 ;;
 esac
 n=""
 if [[ "$rev" =~ ^r([0-9]+)$ ]]; then
   n=${BASH_REMATCH[1]}
-  rev=$(git ls-remote "$repo" "refs/tags/r$n" 2>/dev/null | cut -f1 || true)
+  rev=$(timeout 30 git ls-remote "$repo" "refs/tags/r$n" 2>/dev/null | cut -f1 || true)
   if [ -z "$rev" ]; then
     echo "release r$n not found on GitHub"
     exit 2
@@ -50,7 +57,7 @@ elif ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
   exit 2
 else
   # Its release number, if it is a release.
-  n=$(git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
+  n=$(timeout 30 git ls-remote --tags "$repo" 'refs/tags/r*' 2>/dev/null \
     | awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' | sort -n | tail -1 || true)
 fi
 
