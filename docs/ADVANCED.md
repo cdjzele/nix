@@ -122,6 +122,14 @@ one line per laptop: number, serial number, model, date. With it:
 - a new laptop gets the next free number;
 - reusing a number of another laptop asks for confirmation.
 
+Laptops missing from the list (e.g. installed with an old install stick, or
+a number typed in by hand): turn them on, put the list stick in the PC and
+run `scripts/update-laptops.sh --list /mnt/d/cdj-laptops.txt`. It adds every
+laptop it finds with its serial number. From WSL, first make the stick
+visible: `sudo mkdir -p /mnt/d && sudo mount -t drvfs D: /mnt/d` (D: = the
+stick's drive letter); afterwards `sudo umount /mnt/d`, then eject it in
+Windows.
+
 **Wi-Fi (e.g. the library's):** put a text file `cdj-wifi.txt` on the list
 stick, one line per network: the network name, `|`, the password (no `|`
 and no password for an open network):
@@ -296,6 +304,7 @@ scripts/update-laptops.sh 3 5 8-11     # ... or only on some laptops
 scripts/update-laptops.sh --switch     # apply right away (nobody working on them!)
 scripts/update-laptops.sh --reboot     # prepare, then restart them
 scripts/update-laptops.sh --wifi FILE  # add the Wi-Fi networks of FILE (see the list stick)
+scripts/update-laptops.sh --list FILE  # add the laptops found to cdj-laptops.txt (see the list stick)
 scripts/update-laptops.sh r2 --reboot  # release r2 instead of the newest version (going back)
 ```
 
