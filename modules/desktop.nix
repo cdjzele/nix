@@ -190,6 +190,16 @@ let
     if [ -n "$t" ] && [ "$t" != "$n" ] && \
         [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
       text="$text → $t"
+      # Sign of life (updates can take long on the older laptops): turns one
+      # step at each refresh of the bar (10 s), but only while the update
+      # log was written in the last 2 minutes, so it stands still when the
+      # update is stuck.
+      now=$(${pkgs.coreutils}/bin/date +%s)
+      logt=$(${pkgs.coreutils}/bin/stat -c %Y /var/log/cdj-update.log 2>/dev/null || echo 0)
+      if [ $((now - logt)) -lt 120 ]; then
+        frames=(◐ ◓ ◑ ◒)
+        text="$text ''${frames[$(( now / 10 % 4 ))]}"
+      fi
     # "↻": restart needed. Either the next start has a newer version, or the
     # new version was put on live (cdj-boot-update): then the old kernel and
     # the programs that were already open still run until a restart (the
