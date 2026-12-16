@@ -2,7 +2,7 @@
 # the other laptops (over SSH with the update key, see updates.nix), by
 # cdj-boot-update (the release at start) and by hand, e.g. to go back:
 #   cdj-self-update status
-#   cdj-self-update log      what the last updates did (as admin: sudo ...)
+#   cdj-self-update log      what the last updates did (any user, no sudo)
 #   cdj-self-update boot|switch|reboot <release, e.g. r3, or 40-character commit>
 # Going back on one laptop lasts until its next start: then it updates to the
 # release again (cdj-boot-update). To go back on all laptops, point the
@@ -36,6 +36,10 @@ show() {
 case "$mode" in
   status) show; exit 0 ;;
   log)
+    # As any user: switch to root by itself (sudo rule in updates.nix).
+    if [ "$(id -u)" != 0 ]; then
+      exec sudo -n "$(readlink -f "$0")" log
+    fi
     echo "== Update at start (since this start):"
     journalctl -b -u cdj-boot-update --no-pager -o short | tail -n 20
     echo "== Last update (nixos-rebuild), /var/log/cdj-update.log:"

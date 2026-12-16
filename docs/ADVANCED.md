@@ -336,7 +336,7 @@ scripts/update-laptops.sh r2 --reboot  # release r2 instead of the newest versio
   that, move to the next version (27.05): change the `nixos-26.11` branch in
   `flake.nix`, update, and test on one laptop first (some options may have
   been renamed).
-- What did the updates do? On the laptop as admin: `sudo cdj-self-update log`
+- What did the updates do? On the laptop (any user, also the pupil): `cdj-self-update log`
   (the start-up update since this start, and the end of the last
   `nixos-rebuild` output in `/var/log/cdj-update.log`); `cdj-self-update
   status` shows the version.

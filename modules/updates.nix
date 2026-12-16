@@ -43,10 +43,19 @@ in
     shell = pkgs.bashInteractive;   # needed to run the forced command
     openssh.authorizedKeys.keys = [ ''restrict,command="${receive}" ${fleetKey}'' ];
   };
-  security.sudo.extraRules = [{
-    users = [ "cdjupdate" ];
-    commands = [{ command = "${selfUpdate}/bin/cdj-self-update"; options = [ "NOPASSWD" ]; }];
-  }];
+  security.sudo.extraRules = [
+    {
+      users = [ "cdjupdate" ];
+      commands = [{ command = "${selfUpdate}/bin/cdj-self-update"; options = [ "NOPASSWD" ]; }];
+    }
+    # "cdj-self-update log" for everyone, also the pupil account (which has
+    # no password, so sudo asked for one that does not exist). It only
+    # shows logs; the system log needs root.
+    {
+      groups = [ "users" ];
+      commands = [{ command = "${selfUpdate}/bin/cdj-self-update log"; options = [ "NOPASSWD" ]; }];
+    }
+  ];
 
   systemd.tmpfiles.rules = [ "d /var/lib/cdj 0700 root root -" ];
 
