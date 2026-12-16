@@ -102,7 +102,8 @@ with `shellcheck` (e.g. `docker run --rm -v "$PWD":/m:ro koalaman/shellcheck:sta
    `cdj-self-update` accepts `rN` or a commit and appends `<commit> <N>` to
    `/var/lib/cdj-release/known`; the bottom bar shows `cdj-zele-NN rN` from
    that (no commit ids on screen), `→ rN` while updating (from
-   `/run/cdj-release-target`), `↻` when the next boot has a newer system.
+   `/run/cdj-release-target`), `↻` when a restart is needed (the next boot has a newer system, or the
+   system was switched live: old kernel and open programs until a restart).
    The service has `restartIfChanged = false` (the switch must not kill it).
    GitHub lookups (`git ls-remote`) have `timeout 30`: without it one call
    could hang on a half-working network, leaving the bar on `→`.

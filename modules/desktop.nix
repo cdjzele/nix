@@ -190,8 +190,16 @@ let
     if [ -n "$t" ] && [ "$t" != "$n" ] && \
         [ "$($sw/systemctl is-active cdj-boot-update.service)" = activating ]; then
       text="$text → $t"
-    elif [ "$(readlink -f /run/current-system)" != "$(readlink -f /nix/var/nix/profiles/system)" ]; then
-      text="$text ↻"
+    # "↻": restart needed. Either the next start has a newer version, or the
+    # new version was put on live (cdj-boot-update): then the old kernel and
+    # the programs that were already open still run until a restart (the
+    # bar showed the new number as if the update was complete).
+    else
+      cur=$(readlink -f /run/current-system)
+      if [ "$cur" != "$(readlink -f /nix/var/nix/profiles/system)" ] || \
+          [ "$cur" != "$(readlink -f /run/booted-system)" ]; then
+        text="$text ↻"
+      fi
     fi
     echo "$text"
   '';
