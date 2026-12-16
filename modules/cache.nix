@@ -1,0 +1,59 @@
+# Local download cache for updates. A new nixpkgs (security updates) means
+# 2-4 GB per laptop from cache.nixos.org; at the dojo all laptops did that
+# at the same time over the same Wi-Fi, which took very long. Now one laptop
+# (cacheHost) keeps a copy of everything downloaded through it, so each file
+# comes over the internet only once.
+#
+# The cache laptop runs nginx as a plain caching proxy for cache.nixos.org.
+# No keys or secrets: every package stays signed by cache.nixos.org and each
+# laptop still checks that signature, so the cache laptop cannot slip in
+# anything else. All laptops (the cache laptop too) try it first; when it is
+# off or not on the same network, Nix gives up on it after a few seconds and
+# downloads from cache.nixos.org as before.
+#
+# Works best when the cache laptop is on (ideally on a cable) before the
+# others start updating.
+{ config, lib, ... }:
+let
+  # A ProBook 650 G5: the newest model (16 GB RAM, SSD).
+  cacheHost = "cdj-zele-07";
+  port = 8080;
+in
+{
+  nix.settings = {
+    # First the cache laptop; NixOS adds cache.nixos.org after it.
+    substituters = [ "http://${cacheHost}.local:${toString port}" ];
+    # Short wait for the cache laptop when it is not there (the default
+    # waits much longer before falling back to cache.nixos.org).
+    connect-timeout = 5;
+  };
+
+  services.nginx = lib.mkIf (config.networking.hostName == cacheHost) {
+    enable = true;
+    # Kept up to 90 days, max. 30 GB (a few releases).
+    appendHttpConfig = ''
+      proxy_cache_path /var/cache/nginx/nix levels=1:2 keys_zone=nix:50m
+        max_size=30g inactive=90d use_temp_path=off;
+    '';
+    virtualHosts.cdj-cache = {
+      listen = [{ addr = "0.0.0.0"; inherit port; }];
+      locations."/" = {
+        proxyPass = "https://cache.nixos.org";
+        extraConfig = ''
+          proxy_set_header Host cache.nixos.org;
+          proxy_ssl_server_name on;
+          proxy_cache nix;
+          proxy_cache_valid 200 90d;
+          proxy_cache_valid 404 1m;
+          proxy_ignore_headers Cache-Control Expires Set-Cookie;
+          # Laptops asking for the same file at the same time: one download,
+          # the others wait for it (big files can take minutes).
+          proxy_cache_lock on;
+          proxy_cache_lock_timeout 10m;
+          proxy_read_timeout 10m;
+        '';
+      };
+    };
+  };
+  networking.firewall.allowedTCPPorts = lib.mkIf (config.networking.hostName == cacheHost) [ port ];
+}

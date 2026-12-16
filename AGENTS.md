@@ -41,6 +41,7 @@ modules/web-apps.nix           the force-installed web apps (id, name, url)
 modules/robotics.nix           udev rules, Bluetooth, firmware
 modules/updates.nix            cdj-update-all, cdj-self-update, cdj-boot-update (release at start)
 modules/updates/*.sh           their scripts (writeShellApplication: shellchecked at build)
+modules/cache.nix              download cache: cdj-zele-07 proxies cache.nixos.org (nginx), all laptops try it first
 scripts/update-laptops.sh      admin script, run from a PC (Linux/WSL)
 scripts/make-wallpaper.py      makes assets/wallpaper.png
 install.sh                     installs one laptop (run by the installer, or by hand)
