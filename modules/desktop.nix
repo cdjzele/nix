@@ -558,6 +558,19 @@ in
       as_ninja() { ${pkgs.util-linux}/bin/runuser -u ninja -- env HOME=/home/ninja LANG=nl_BE.UTF-8 "$@"; }
       as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dirs-update
       desk=$(as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dir DESKTOP)
+      # Downloads and Documenten under "Locaties" in the file manager
+      # (pcmanfm-qt shows the GTK bookmarks there; by default only the home
+      # folder and the desktop). Only added when missing: the pupil's own
+      # bookmarks stay.
+      marks=/home/ninja/.config/gtk-3.0/bookmarks
+      install -d -o ninja -g users /home/ninja/.config/gtk-3.0
+      for d in DOWNLOAD DOCUMENTS; do
+        dir=$(as_ninja ${pkgs.xdg-user-dirs}/bin/xdg-user-dir $d)
+        if [ "$dir" != /home/ninja ] && ! grep -qs "^file://$dir\( \|$\)" $marks; then
+          echo "file://$dir" >> $marks
+        fi
+      done
+      [ -f $marks ] && chown ninja:users $marks
       # Desktop launchers (fresh copies, so names and icons are right).
       ${lib.concatMapStrings (i: ''
         install -m 755 -o ninja -g users ${apps}/${i.from} "$desk/${i.file}"
