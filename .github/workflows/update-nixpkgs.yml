@@ -35,6 +35,8 @@ jobs:
             echo "| Linux kernel | $(nix eval --raw ".#nixosConfigurations.$host.config.boot.kernelPackages.kernel.version") |"
           }
           versions > /tmp/old
+          # The current system, so the dry run below can tell how much is new.
+          nix build --no-link ".#nixosConfigurations.$host.config.system.build.toplevel"
           old_rev=$(nix flake metadata --json | jq -r .locks.nodes.nixpkgs.locked.rev)
           nix flake update nixpkgs
           new_rev=$(nix flake metadata --json | jq -r .locks.nodes.nixpkgs.locked.rev)
@@ -44,6 +46,11 @@ jobs:
             exit 0
           fi
           versions > /tmp/new
+          # How much each laptop must download for this update (only what is
+          # new compared to the current system). A new nixpkgs is often
+          # 2-3 GB: on the library hotspot that took 1-2 hours per laptop.
+          download=$(nix build --dry-run ".#nixosConfigurations.$host.config.system.build.toplevel" 2>&1 \
+            | grep -o 'will be fetched ([0-9.]* [KMG]iB download' | grep -o '[0-9.]* [KMG]iB' || true)
           {
             echo "body<<EOF"
             echo "Newer nixpkgs (security fixes): \`${old_rev:0:7}\` → \`${new_rev:0:7}\`"
@@ -52,6 +59,11 @@ jobs:
             echo "| | before | after |"
             echo "|---|---|---|"
             paste -d' ' /tmp/old /tmp/new | sed 's/ | | [^|]* | / | /'
+            echo
+            echo "**Download per laptop: about ${download:-? (unknown)}** (plus Chrome, about 120 MB, from Google)."
+            echo "Each laptop downloads this at its first start with internet after the Release (in the background,"
+            echo "the bar shows → and a turning sign). Plan it: not just before a dojo. With the download cache"
+            echo "laptop (cdj-zele-07, see docs/ADVANCED.md) on, only the first laptop downloads it from the internet."
             echo
             echo "All laptop models were checked: they still build."
             echo
