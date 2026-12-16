@@ -269,6 +269,9 @@ in
   services.xserver.enable = true;
   services.xserver.desktopManager.lxqt.enable = true;
   services.xserver.displayManager.lightdm.enable = true;
+  # Touchpad: "natural" scrolling (the page moves with the fingers, as on a
+  # phone or tablet, which the children know). Mouse wheels stay as they are.
+  services.libinput.touchpad.naturalScrolling = true;
   services.displayManager.defaultSession = "lxqt";
 
   services.displayManager.autoLogin = {
