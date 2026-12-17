@@ -22,8 +22,6 @@ let
 in
 {
   nix.settings = {
-    # First the cache laptop; NixOS adds cache.nixos.org after it.
-    substituters = [ "http://${cacheHost}.local:${toString port}" ];
     # Short wait for the cache laptop when it is not there (the default
     # waits much longer before falling back to cache.nixos.org).
     connect-timeout = 5;
@@ -33,6 +31,12 @@ in
     # itself. Big files (kernel, firmware) take longer on a slow hotspot.
     stalled-download-timeout = 3600;
   };
+
+  # Where the cache laptop is, for cdj-self-update: it looks up the address
+  # and gives it to Nix (--option substituters). Not in nix.conf with the
+  # name: Nix could not resolve .local names (tested on a ProBook: "Could
+  # not resolve host: cdj-zele-07.local", while getent and curl could).
+  environment.etc."cdj/cache".text = "${cacheHost}.local ${toString port}\n";
 
   services.nginx = lib.mkIf (config.networking.hostName == cacheHost) {
     enable = true;

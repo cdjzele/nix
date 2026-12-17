@@ -65,10 +65,22 @@ else
     | awk -v r="$rev" '$1 == r { sub("refs/tags/r", "", $2); print $2 }' | sort -n | tail -1 || true)
 fi
 
+# The download cache laptop (modules/cache.nix), if it is on this network:
+# first ask it, then cache.nixos.org. By address: Nix cannot resolve .local
+# names itself.
+cacheopt=()
+if read -r cname cport 2>/dev/null </etc/cdj/cache; then
+  cip=$(timeout 5 getent ahostsv4 "$cname" | awk '{ print $1; exit }' || true)
+  if [ -n "$cip" ]; then
+    cacheopt=(--option substituters "http://$cip:$cport https://cache.nixos.org/")
+  fi
+fi
+
 op=boot
 [ "$mode" = switch ] && op=switch
-if ! nixos-rebuild "$op" --flake "github:cdjzele/nix/$rev#$(cat /etc/cdj-config)" \
-    >/var/log/cdj-update.log 2>&1; then
+if ! { echo "Download cache: ${cip:-not found}"
+    nixos-rebuild "$op" "${cacheopt[@]}" --flake "github:cdjzele/nix/$rev#$(cat /etc/cdj-config)"
+    } >/var/log/cdj-update.log 2>&1; then
   tail -5 /var/log/cdj-update.log
   exit 1
 fi
