@@ -14,7 +14,7 @@
 # All laptops can update at the same time (each file is fetched once and
 # the others wait for it); the cache laptop must be on (ideally on a
 # cable).
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 let
   # A ProBook 650 G5: the newest model (16 GB RAM, SSD).
   cacheHost = "cdj-zele-07";
@@ -68,6 +68,17 @@ in
         '';
       };
     };
+  };
+  # nginx looks up cache.nixos.org once, when it starts, and refuses to
+  # start without it ("host not found in upstream"). In the library the
+  # Wi-Fi is not connected yet at that moment: nginx failed 5 times in a
+  # minute, systemd gave up ("Failed to start nginx") and there was no
+  # cache. So first wait (as long as it takes) until the name can be found.
+  systemd.services.nginx = lib.mkIf (config.networking.hostName == cacheHost) {
+    preStart = lib.mkBefore ''
+      until ${pkgs.glibc.bin}/bin/getent hosts cache.nixos.org >/dev/null; do sleep 5; done
+    '';
+    serviceConfig.TimeoutStartSec = "infinity";
   };
   networking.firewall.allowedTCPPorts = lib.mkIf (config.networking.hostName == cacheHost) [ port ];
 }
