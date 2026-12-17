@@ -130,6 +130,11 @@ visible: `sudo mkdir -p /mnt/d && sudo mount -t drvfs D: /mnt/d` (D: = the
 stick's drive letter); afterwards `sudo umount /mnt/d`, then eject it in
 Windows.
 
+Without your PC (e.g. in the library), on any laptop: put the list stick
+in, open a terminal and run `cdj-update-all --list /run/media/ninja/CDJ/cdj-laptops.txt`
+(asks for the admin password; `CDJ` is the stick's name). It asks all
+laptops on the network over the update key.
+
 **Wi-Fi (e.g. the library's):** put a text file `cdj-wifi.txt` on the list
 stick, one line per network: the network name, `|`, the password (no `|`
 and no password for an open network):

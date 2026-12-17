@@ -3,6 +3,8 @@
 # cdj-boot-update (the release at start) and by hand, e.g. to go back:
 #   cdj-self-update status
 #   cdj-self-update log      what the last updates did (any user, no sudo)
+#   cdj-self-update info     serial number, model and install date (for the
+#                            laptop list, see cdj-update-all --list)
 #   cdj-self-update boot|switch|reboot <release, e.g. r3, or 40-character commit>
 # Going back on one laptop lasts until its next start: then it updates to the
 # release again (cdj-boot-update). To go back on all laptops, point the
@@ -35,6 +37,14 @@ show() {
 
 case "$mode" in
   status) show; exit 0 ;;
+  info)
+    # As the installer writes it in cdj-laptops.txt; the date is when the
+    # disk was formatted (the installation). The serial number needs root.
+    s=$(tr -d ' \n' </sys/class/dmi/id/product_serial 2>/dev/null || true)
+    p=$(tr ' ' _ </sys/class/dmi/id/product_name 2>/dev/null || echo unknown)
+    b=$(stat -c %W /); [ "$b" -gt 0 ] 2>/dev/null || b=$(date +%s)
+    echo "${s:-unknown} $p $(date -d "@$b" +%F)"
+    exit 0 ;;
   log)
     # As any user: switch to root by itself (sudo rule in updates.nix).
     if [ "$(id -u)" != 0 ]; then
@@ -46,7 +56,7 @@ case "$mode" in
     tail -n 20 /var/log/cdj-update.log 2>/dev/null || echo "(none yet)"
     exit 0 ;;
   boot|switch|reboot) ;;
-  *) echo "usage: cdj-self-update status | log | boot|switch|reboot <release (e.g. r3) or commit>"; exit 2 ;;
+  *) echo "usage: cdj-self-update status | log | info | boot|switch|reboot <release (e.g. r3) or commit>"; exit 2 ;;
 esac
 n=""
 if [[ "$rev" =~ ^r([0-9]+)$ ]]; then
