@@ -11,8 +11,9 @@
 # off or not on the same network, Nix gives up on it after a few seconds and
 # downloads from cache.nixos.org as before.
 #
-# Works best when the cache laptop is on (ideally on a cable) before the
-# others start updating.
+# All laptops can update at the same time (each file is fetched once and
+# the others wait for it); the cache laptop must be on (ideally on a
+# cable).
 { config, lib, ... }:
 let
   # A ProBook 650 G5: the newest model (16 GB RAM, SSD).
@@ -26,6 +27,11 @@ in
     # Short wait for the cache laptop when it is not there (the default
     # waits much longer before falling back to cache.nixos.org).
     connect-timeout = 5;
+    # A laptop waiting for a file that the cache laptop is still fetching
+    # gets no data meanwhile (see proxy_cache_lock below); Nix's default
+    # gives up after 5 minutes and then downloads it from the internet
+    # itself. Big files (kernel, firmware) take longer on a slow hotspot.
+    stalled-download-timeout = 3600;
   };
 
   services.nginx = lib.mkIf (config.networking.hostName == cacheHost) {
@@ -47,9 +53,13 @@ in
           proxy_cache_valid 404 1m;
           proxy_ignore_headers Cache-Control Expires Set-Cookie;
           # Laptops asking for the same file at the same time: one download,
-          # the others wait for it (big files can take minutes).
+          # the others wait for it, so all laptops can update at once. Big
+          # files can take long on a slow hotspot: nginx's defaults let
+          # another laptop download it again after 5 s (lock_age) and stop
+          # waiting after 5 s (lock_timeout).
           proxy_cache_lock on;
-          proxy_cache_lock_timeout 10m;
+          proxy_cache_lock_age 1h;
+          proxy_cache_lock_timeout 1h;
           proxy_read_timeout 10m;
         '';
       };

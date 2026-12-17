@@ -31,8 +31,8 @@ there are any, you get a **pull request** "Security updates: newer nixpkgs"
 **These updates are big:** the pull request says how much each laptop must
 download (often 2-3 GB; on the library hotspot 1-2 hours per laptop). Never
 press Release just before a dojo: release, then start the laptops when there
-is time, **cdj-zele-07 first** (it keeps a copy for the others, so only the
-first laptop downloads it from the internet).
+is time, with **cdj-zele-07** on (it keeps a copy for the others, so each
+file comes over the internet only once; all laptops can update together).
 
 No pull request? Then there was nothing new. Want to check now: Actions →
 [Update nixpkgs](https://github.com/cdjzele/nix/actions/workflows/update-nixpkgs.yml)

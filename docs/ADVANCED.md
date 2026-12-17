@@ -339,7 +339,8 @@ scripts/update-laptops.sh r2 --reboot  # release r2 instead of the newest versio
 - **Download cache:** laptop **cdj-zele-07** keeps a copy of every update
   download (`modules/cache.nix`), so with a new nixpkgs each file comes over
   the internet once instead of once per laptop. Switch it on first (on a
-  cable if possible), then the others. When it is off, the laptops download
+  cable if possible); the others can then all update at the same time (a
+  file that several laptops want is fetched once, the others wait for it). When it is off, the laptops download
   from the internet as before (after a 5 second try). Another laptop as
   cache: change `cacheHost` in `modules/cache.nix`.
 - What did the updates do? On the laptop (any user, also the pupil): `cdj-self-update log`
