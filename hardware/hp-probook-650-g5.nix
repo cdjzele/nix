@@ -7,4 +7,9 @@
 
   # Intel graphics video acceleration.
   hardware.graphics.enable = true;
+
+  # The brightness keys did nothing: the firmware leaves them to the
+  # desktop, and LXQt's own handler needs pkexec (not installed). With this
+  # file the pupil's session binds them to cdj-brightness (desktop.nix).
+  environment.etc."cdj/brightness-keys".text = "";
 }

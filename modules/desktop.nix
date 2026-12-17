@@ -172,6 +172,32 @@ let
   # start (cdj-boot-update) runs; "cdj-zele-08 r3 ↻" when a new version
   # waits for a restart; "cdj-zele-08 test" when it runs a version that is
   # not a release. Release numbers: see cdj-self-update.
+  # Brightness keys (only on models where nothing else handles them, see
+  # hardware/hp-probook-650-g5.nix): 10% steps, never below 10% (a black
+  # screen looks like a broken laptop). LXQt's own brightness tool needs the
+  # setuid pkexec, which this NixOS version no longer installs; the pupil
+  # may write the brightness directly instead (udev rule + group video).
+  brightness = pkgs.writeShellApplication {
+    name = "cdj-brightness";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      dir=""
+      for d in /sys/class/backlight/intel_backlight /sys/class/backlight/*; do
+        if [ -w "$d/brightness" ]; then dir=$d; break; fi
+      done
+      [ -n "$dir" ] || { echo "no writable backlight"; exit 1; }
+      max=$(cat "$dir/max_brightness"); cur=$(cat "$dir/brightness")
+      step=$((max / 10))
+      case "''${1:-}" in
+        up) new=$((cur + step)) ;;
+        down) new=$((cur - step)) ;;
+        *) echo "usage: cdj-brightness up|down"; exit 2 ;;
+      esac
+      [ "$new" -le "$max" ] || new=$max
+      [ "$new" -ge "$step" ] || new=$step
+      echo "$new" >"$dir/brightness"
+    '';
+  };
   versionText = pkgs.writeShellScript "cdj-version-text" ''
     sw=/run/current-system/sw/bin
     num() {
@@ -300,6 +326,7 @@ in
   # Lubuntu-like look: Papirus icons. Network icon in the panel (the
   # Bluetooth one comes from blueman, see robotics.nix).
   environment.systemPackages = with pkgs; [
+    brightness
     xdg-user-dirs
     papirus-icon-theme
     xfwm4
@@ -628,8 +655,20 @@ in
         printf '\n[Control%%2BAlt%%2BDelete.1001]\nComment=Leave\nEnabled=true\nExec=lxqt-leave\n' >> $keys
         chown ninja:users $keys
       fi
+      # Brightness keys, on models that need it (see cdj-brightness above).
+      if [ -e /etc/cdj/brightness-keys ] && ! grep -qs '^\[XF86MonBrightnessUp\.' $keys; then
+        printf '\n[XF86MonBrightnessUp.1004]\nComment=Brightness up\nEnabled=true\nExec=cdj-brightness, up\n' >> $keys
+        printf '\n[XF86MonBrightnessDown.1005]\nComment=Brightness down\nEnabled=true\nExec=cdj-brightness, down\n' >> $keys
+        chown ninja:users $keys
+      fi
     '';
   };
+
+  # The pupil (group video) may change the screen brightness (cdj-brightness).
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="backlight", RUN+="${pkgs.coreutils}/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="${pkgs.coreutils}/bin/chmod g+w /sys/class/backlight/%k/brightness"
+  '';
+  users.users.ninja.extraGroups = [ "video" ];
 
   # Flatpak is only used for TurboWarp (not packaged in nixpkgs).
   services.flatpak = {
