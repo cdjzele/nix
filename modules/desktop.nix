@@ -198,7 +198,12 @@ let
       echo "$new" >"$dir/brightness"
     '';
   };
-  versionText = pkgs.writeShellScript "cdj-version-text" ''
+  # Installed as a command (systemPackages) and run by the bar through
+  # /run/current-system: so after a live update the bar runs the NEW
+  # version of this script at once. With the script's own store path in
+  # panel.conf (written at boot), the bar kept the old script until a
+  # restart (r11 -> r12 showed "r12" without the new "↻").
+  versionText = pkgs.writeShellScriptBin "cdj-version-text" ''
     sw=/run/current-system/sw/bin
     num() {
       ${pkgs.gawk}/bin/awk -v r="$1" '$1 == r { n = $2 } END { if (n != "") print "r" n }' \
@@ -327,6 +332,7 @@ in
   # Bluetooth one comes from blueman, see robotics.nix).
   environment.systemPackages = with pkgs; [
     brightness
+    versionText
     xdg-user-dirs
     papirus-icon-theme
     xfwm4
@@ -460,7 +466,7 @@ in
     [version]
     type=customcommand
     alignment=Right
-    command=${versionText}
+    command=/run/current-system/sw/bin/cdj-version-text
     runWithBash=false
     repeat=true
     repeatTimer=10
