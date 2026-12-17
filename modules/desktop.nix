@@ -641,10 +641,16 @@ in
         chown ninja:users $keys
       fi
       # Power button: shut down after "Ja" (see powerKeyAction above).
-      if ! grep -qs '^Exec=lxqt-leave, --shutdown$' $keys; then
-        printf '\n[XF86PowerOff.1002]\nComment=Shut down (asks first)\nEnabled=true\nExec=lxqt-leave, --shutdown\n' >> $keys
-        chown ninja:users $keys
+      # Exactly one entry for the key: LXQt's own older default (written
+      # into this file when it was first made) was there too on some
+      # laptops, and there the power button did nothing. So at every start
+      # all power button entries are removed and ours is added.
+      if [ -f $keys ]; then
+        ${pkgs.gawk}/bin/awk '/^\[/ { skip = ($0 ~ /^\[XF86PowerOff\./) } !skip' $keys > $keys.new
+        mv $keys.new $keys
       fi
+      printf '[XF86PowerOff.1002]\nComment=Shut down (asks first)\nEnabled=true\nExec=lxqt-leave, --shutdown\n\n' >> $keys
+      chown ninja:users $keys
       # Ctrl+Alt+T: a terminal (as on Lubuntu; LXQt has no default for it).
       if ! grep -qs '^\[Control%2BAlt%2BT\.' $keys; then
         printf '\n[Control%%2BAlt%%2BT.1003]\nComment=Terminal\nEnabled=true\nExec=qterminal\n' >> $keys

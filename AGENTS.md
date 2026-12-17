@@ -200,6 +200,10 @@ the agent). Useful patterns:
   there (e.g. power manager restarted), and then logind shuts down at once.
   logind settings only apply after a reboot (not restarted on switch).
   Simulated keys (`xdotool key XF86PowerOff`) only reach X, not logind.
+- The pupil's shortcuts file can hold LXQt's own older power key entry
+  next to ours (two actions on one key: the button did nothing on some
+  laptops); the setup removes all `[XF86PowerOff.*]` sections at every start
+  and adds ours.
 - Global shortcuts file: section names are percent-encoded
   (`[Control%2BAlt%2BDelete.1001]`), commands use `Exec=`.
 - No screen locker (ninja has no password): `lock_screen_before_power_actions=false`
